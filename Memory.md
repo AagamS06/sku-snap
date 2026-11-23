@@ -1,5 +1,7 @@
 # Memory (handoff)
 
+Build status: paused (2026-11-23: two-project rule; chase-list and agent-receipts have the bigger backlogs)
+
 **sku-snap**: offline Python CLI that turns messy B2B order texts/emails into catalog-matched lines, flags what needs a human (SS001 to SS014), drafts the clarification message, exports ERP-ready CSV. Stdlib only. v0.2.0.
 
 ## Decisions (and why)
