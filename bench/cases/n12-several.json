@@ -1,0 +1,20 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "DRY-RCE-JAS",
+      "qty": null,
+      "unit": "bag",
+      "flags": [
+        "SS003"
+      ]
+    },
+    {
+      "sku": "PRD-AVO-48",
+      "qty": 1,
+      "unit": "cs",
+      "flags": []
+    }
+  ],
+  "ignored": 0
+}

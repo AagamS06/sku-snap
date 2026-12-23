@@ -10,8 +10,8 @@ Turns free-text orders into catalog-matched lines and flags what needs a human. 
 ## 1. Install
 
 ```bash
-pip install "git+https://github.com/AagamS06/sku-snap.git@v0.2.0"
-sku-snap --version        # sku-snap 0.2.0
+pip install "git+https://github.com/AagamS06/sku-snap.git@v0.3.0"
+sku-snap --version        # sku-snap 0.3.0
 ```
 
 Requires Python 3.10+. No other dependencies. If `pip` is unavailable, clone the repo and run `PYTHONPATH=src python -m skusnap ...`.
@@ -99,7 +99,7 @@ Lead with the summary (`6 ok, 3 need review`), then list each review line with i
 |---|---|---|---|
 | SS001 | review | no catalog match | item not in catalog; ask the customer or add it |
 | SS002 | review | several SKUs fit | list `candidates`; ask which one |
-| SS003 | review | no quantity | ask how many (unit shown) |
+| SS003 | review | no quantity, or a range / vague amount ("3-4 cs", "a few bags"; the reason is in the message) | ask how many (unit shown) |
 | SS004 | review | unit not sold for this SKU | say the selling unit |
 | SS005 | info | unit converted (e.g. 48 ea → 2 cs) | mention the conversion |
 | SS006 | review | out of stock | ask to skip or substitute |
@@ -134,5 +134,5 @@ Catalog checks (from `check-catalog`):
 - Do not invent catalog rows, prices, stock levels or customer history.
 - Keep order and catalog data local; do not paste it into web tools or other services.
 - No pricing, credit, delivery or legal advice; that is out of scope.
-- Known weak spots (measured in `bench/`, being fixed): lines like `qty 2 cs iceberg` or `a couple bags of rice` can be dropped as chatter, `2 1/2` reads as 2, `3-4 cs` reads as 3. If an order has those, check the line count against the message and mention it.
+- Known weak spots (measured in `bench/`, being fixed): numbered lists (`1) 2 cs romaine`) read the list number as the quantity, and chatter with a number (`order #4471`) shows up as an SS001 line. If an order has those, check each quantity against the message and say so.
 - Roadmap only (not available yet): photo/PDF/OCR input, web review queue, ERP export profiles, substitutions, LLM fallback. Say so if asked.

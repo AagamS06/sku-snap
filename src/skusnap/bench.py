@@ -18,8 +18,8 @@ Expected lines are compared with predicted lines in order. The headline numbers:
 - sku accuracy:   predicted SKU equals the expected SKU (null == null counts)
 - line accuracy:  SKU, quantity, unit and the exact flag set all match
 - status accuracy: ok vs review agrees
-- unsafe lines:   predicted "ok" although the expected SKU differs or the line should be
-                  reviewed. This is the number that matters most: an unsafe line is a wrong
+- unsafe lines:   predicted "ok" although the expected SKU, quantity or unit differs, or the
+                  line should be reviewed. This is the number that matters most: an unsafe line is a wrong
                   item that would ship without anyone looking at it.
 - per-rule precision / recall over flag ids.
 """
@@ -144,11 +144,12 @@ def run_case(case_id: str, text: str, expected: dict, catalog, aliases_path, his
         exp_review = _expected_review(exp_flags)
         sku_ok = exp["sku"] == got["sku"]
         status_ok = exp_review == (got["status"] == "review")
-        unsafe = got["status"] == "ok" and (not sku_ok or exp_review)
+        qty_ok = _qty_equal(exp.get("qty"), got["qty"])
+        unit_ok = exp.get("unit") == got["unit"]
+        # a line that ships without review is unsafe if anything a picker acts on is wrong
+        unsafe = got["status"] == "ok" and (not sku_ok or not qty_ok or not unit_ok or exp_review)
         res.lines.append(LineResult(
-            case_id, n, raw, exp, got, sku_ok,
-            _qty_equal(exp.get("qty"), got["qty"]),
-            exp.get("unit") == got["unit"],
+            case_id, n, raw, exp, got, sku_ok, qty_ok, unit_ok,
             exp_flags == sorted(got["flags"]),
             status_ok, unsafe))
     return res

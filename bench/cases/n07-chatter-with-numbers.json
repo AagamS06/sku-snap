@@ -1,0 +1,12 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "PRD-TOM-CHR",
+      "qty": 3,
+      "unit": "cs",
+      "flags": []
+    }
+  ],
+  "ignored": 4
+}

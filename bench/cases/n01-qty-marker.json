@@ -1,0 +1,18 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "PRD-AVO-48",
+      "qty": 3,
+      "unit": "cs",
+      "flags": []
+    },
+    {
+      "sku": "DRY-SUG-25",
+      "qty": 2,
+      "unit": "bag",
+      "flags": []
+    }
+  ],
+  "ignored": 0
+}

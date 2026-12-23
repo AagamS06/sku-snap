@@ -12,19 +12,20 @@ UNIT_ALIASES: dict[str, str] = {
     "cs": "cs", "case": "cs", "cases": "cs", "cse": "cs", "caja": "cs", "cajas": "cs",
     "box": "cs", "boxes": "cs", "bx": "cs", "ctn": "cs", "carton": "cs", "cartons": "cs",
     # weight
-    "lb": "lb", "lbs": "lb", "pound": "lb", "pounds": "lb", "#": "lb",
+    "lb": "lb", "lbs": "lb", "pound": "lb", "pounds": "lb", "#": "lb", "libra": "lb", "libras": "lb",
     "kg": "kg", "kgs": "kg", "kilo": "kg", "kilos": "kg",
     "oz": "oz",
     # count
     "ea": "ea", "each": "ea", "pc": "ea", "pcs": "ea", "piece": "ea", "pieces": "ea",
     "ct": "ea", "count": "ea", "head": "ea", "heads": "ea", "unit": "ea", "units": "ea",
-    "dz": "dz", "doz": "dz", "dozen": "dz", "dozens": "dz",
+    "dz": "dz", "doz": "dz", "dozen": "dz", "dozens": "dz", "docena": "dz", "docenas": "dz",
     # containers
-    "bag": "bag", "bags": "bag", "sack": "bag", "sacks": "bag",
-    "gal": "gal", "gallon": "gal", "gallons": "gal",
-    "btl": "btl", "bottle": "btl", "bottles": "btl",
+    "bag": "bag", "bags": "bag", "sack": "bag", "sacks": "bag", "bolsa": "bag", "bolsas": "bag",
+    "saco": "bag", "sacos": "bag",
+    "gal": "gal", "gallon": "gal", "gallons": "gal", "galon": "gal", "galón": "gal", "galones": "gal",
+    "btl": "btl", "bottle": "btl", "bottles": "btl", "botella": "btl", "botellas": "btl",
     "tub": "tub", "tubs": "tub",
-    "bunch": "bunch", "bunches": "bunch", "bn": "bunch",
+    "bunch": "bunch", "bunches": "bunch", "bn": "bunch", "manojo": "bunch", "manojos": "bunch",
     "tray": "tray", "trays": "tray", "flat": "tray", "flats": "tray",
 }
 

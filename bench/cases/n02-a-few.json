@@ -1,0 +1,20 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "PRD-LIM-200",
+      "qty": null,
+      "unit": "cs",
+      "flags": [
+        "SS003"
+      ]
+    },
+    {
+      "sku": "PRD-LEM-115",
+      "qty": 2,
+      "unit": "cs",
+      "flags": []
+    }
+  ],
+  "ignored": 0
+}

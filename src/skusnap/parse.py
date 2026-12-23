@@ -30,6 +30,11 @@ WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 _NUM = r"(?:\d+(?:\.\d+)?(?:/\d+)?|[½¼¾])"
 _LEAD = re.compile(rf"^(?P<x>x\s*)?(?P<qty>{_NUM})\s*(?P<x2>x\b)?\s*(?P<rest>.*)$", re.I)
 _TRAIL = re.compile(rf"^(?P<rest>.*?)\s*(?:x\s*|-\s*|:\s*)?(?P<qty>{_NUM})\s*(?P<unit>[a-z#]+)?\s*$", re.I)
+_QTY_MARKER = re.compile(r"^(?:qty|quantity|qnty)\b[\s:.#=-]*", re.I)
+_MIXED = re.compile(r"^(?P<whole>\d+)(?:\s+|-)?(?P<frac>\d+/\d+|[½¼¾])(?=\s|$)(?P<rest>.*)$")
+_RANGE = re.compile(r"^(?P<a>\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(?P<b>\d+(?:\.\d+)?)(?![\d/])\s*(?P<rest>.*)$", re.I)
+_VAGUE = re.compile(r"^(?P<w>a\s+few|few|several|some)\b(?:\s+of\b)?\s*(?P<rest>.*)$", re.I)
+_COUPLE = re.compile(r"^(?:a\s+)?couple\b(?:\s+of\b)?\s*(?P<rest>.*)$", re.I)
 _SPLIT = re.compile(r"[\n;]+")
 _SUBSPLIT = re.compile(r"\s*(?:,|\band\b|&|\+)\s*(?=(?:\d|[½¼¾]|a\s|an\s|one\s|two\s|three\s|half\s|x\d))", re.I)
 _FILLER = re.compile(
@@ -48,6 +53,7 @@ class ParsedLine:
     phrase: str
     repeat: dict | None = None  # {"weekday": "friday"} or {} for "last order"
     notes: list[str] = field(default_factory=list)
+    qty_hint: str | None = None  # why qty is None although the line asks for an amount ("3-4", "a few")
 
 
 def _to_number(tok: str) -> float | None:
@@ -75,19 +81,46 @@ def _strip_filler(text: str) -> str:
 
 def parse_segment(segment: str) -> tuple[float | None, str | None, str]:
     """Return (qty, unit, phrase) for one order segment."""
+    qty, unit, phrase, _ = parse_segment_ex(segment)
+    return qty, unit, phrase
+
+
+def parse_segment_ex(segment: str) -> tuple[float | None, str | None, str, str | None]:
+    """Return (qty, unit, phrase, qty_hint) for one order segment.
+
+    qty_hint is set when the line clearly asks for an amount that cannot be
+    read as one number: a range ("3-4 cs") or a vague word ("a few bags").
+    Such lines keep qty None so they are flagged SS003, never guessed.
+    """
     text = _strip_filler(segment.strip(" -*•\t:.,"))
+    text = _QTY_MARKER.sub("", text).strip()          # "qty 2 cs iceberg", "Qty: 3 cs"
     text = re.sub(r"(\d)#", r"\1 #", text)          # "10#" -> "10 #"
     text = re.sub(r"(\d)([a-z]{2,})\b", r"\1 \2", text, flags=re.I)  # "2cs" -> "2 cs"
     words = text.split()
     if not words:
-        return None, None, ""
+        return None, None, "", None
 
     qty: float | None = None
     unit: str | None = None
+    hint: str | None = None
+    lead_read = False  # a quantity (or an explicit non-quantity) was read at the start
 
-    # word-number lead ("two cases", "half case", "a dozen")
+    m_mixed, m_range = _MIXED.match(text), _RANGE.match(text)
+    m_vague, m_couple = _VAGUE.match(text), _COUPLE.match(text)
     first = words[0].lower()
-    if first in WORD_NUMBERS or first in UNICODE_FRACTIONS:
+    if m_mixed:                                        # "2 1/2 cs", "2-1/2 cs", "3 ½ cs", "1½ lb"
+        qty = float(m_mixed.group("whole")) + (_to_number(m_mixed.group("frac")) or 0.0)
+        words, lead_read = m_mixed.group("rest").split(), True
+    elif m_range:                                      # "3-4 cs", "2 to 3 bags"
+        hint = f"a range ({_fmt_num(m_range.group('a'))}-{_fmt_num(m_range.group('b'))}) was given"
+        words, lead_read = m_range.group("rest").split(), True
+    elif m_couple:                                     # "a couple (of) bags"
+        qty, words, lead_read = 2.0, m_couple.group("rest").split(), True
+    elif m_vague:                                      # "a few cases", "several bags of"
+        hint = f"'{m_vague.group('w').lower()}' is not a number"
+        words, lead_read = m_vague.group("rest").split(), True
+    # word-number lead ("two cases", "half case", "a dozen")
+    elif first in WORD_NUMBERS or first in UNICODE_FRACTIONS:
         if not (first in ("a", "an") and len(words) > 1 and normalise_unit(words[1]) is None):
             qty = _to_number(first)
             words = words[1:]
@@ -97,7 +130,7 @@ def parse_segment(segment: str) -> tuple[float | None, str | None, str]:
             qty = _to_number(m.group("qty"))
             words = m.group("rest").split()
 
-    if qty is not None and words:
+    if (qty is not None or lead_read) and words:
         u = normalise_unit(words[0])
         if u:
             unit, words = u, words[1:]
@@ -106,7 +139,7 @@ def parse_segment(segment: str) -> tuple[float | None, str | None, str]:
         elif len(words) > 1 and words[0].lower() == "x":
             words = words[1:]
 
-    if qty is None:
+    if qty is None and not lead_read:
         # trailing quantity: "salmon 2", "alb x3", "lemons - 2 cs"
         m = _TRAIL.match(" ".join(words))
         if m and _to_number(m.group("qty")) is not None and m.group("rest").strip():
@@ -120,7 +153,12 @@ def parse_segment(segment: str) -> tuple[float | None, str | None, str]:
     # "dozen eggs" with qty -> unit dz
     if unit is None and phrase.lower().startswith("dozen "):
         unit, phrase = "dz", phrase[6:]
-    return qty, unit, phrase
+    return qty, unit, phrase, hint
+
+
+def _fmt_num(tok: str) -> str:
+    x = float(tok)
+    return str(int(x)) if x == int(x) else str(x)
 
 
 def detect_repeat(text: str) -> dict | None:
@@ -151,8 +189,8 @@ def parse_order(text: str) -> list[ParsedLine]:
             if rep is not None:
                 out.append(ParsedLine(n, seg, None, None, "", repeat=rep))
                 continue
-            qty, unit, phrase = parse_segment(seg)
-            out.append(ParsedLine(n, seg, qty, unit, phrase))
+            qty, unit, phrase, hint = parse_segment_ex(seg)
+            out.append(ParsedLine(n, seg, qty, unit, phrase, qty_hint=hint))
     return out
 
 

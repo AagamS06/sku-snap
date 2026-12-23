@@ -1,0 +1,20 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "SEA-TUN-ALB",
+      "qty": 1.5,
+      "unit": "lb",
+      "flags": []
+    },
+    {
+      "sku": "PRD-ROM-24",
+      "qty": 3.5,
+      "unit": "cs",
+      "flags": [
+        "SS009"
+      ]
+    }
+  ],
+  "ignored": 0
+}

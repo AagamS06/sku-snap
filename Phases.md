@@ -32,7 +32,9 @@
 - [ ] Configurable thresholds per catalog
 - [x] Seeded fuzz / property tests: 1,000 random orders, no crash, output invariants hold (v0.2.0)
 - [x] `ruff` lint in CI (v0.2.0)
-- [ ] Fix the held-out benchmark misses: `qty 2` marker, "a couple"/"a few", mixed fractions (`2 1/2`), ranges (`3-4` → SS003), Spanish unit words (bolsa)
+- [x] Fix the held-out benchmark misses: `qty 2` marker, "a couple"/"a few", mixed fractions (`2 1/2`), ranges (`3-4` → SS003), Spanish unit words (bolsa) (v0.3.0)
+- [x] Second held-out batch (`n01`–`n12`) written before the fixes; unsafe metric now counts wrong qty/unit on ok lines (v0.3.0)
+- [ ] Numbered-list markers (`1) 2 cs`) and order numbers / phone numbers as chatter (second held-out misses), then a third held-out batch and CI gate `--max-unsafe 0`
 
 **Exit criteria:** benchmark published with per-rule precision; no crash on 1,000 fuzzed orders.
 

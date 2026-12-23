@@ -1,0 +1,20 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "PRD-HRB-BAS",
+      "qty": 6,
+      "unit": "bunch",
+      "flags": [
+        "SS006"
+      ]
+    },
+    {
+      "sku": "PRD-LIM-200",
+      "qty": 2,
+      "unit": "cs",
+      "flags": []
+    }
+  ],
+  "ignored": 0
+}

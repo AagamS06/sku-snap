@@ -16,7 +16,8 @@ sku-snap is that tool. It helps **order-desk reps at small and mid-size distribu
 
 ## Features
 
-- **Parses real order text**: digits, fractions, "half", word numbers, `10#`, `x3`, trailing quantities, units like cs/case/caja/box, lb, kg, heads, dozen, bag, bunch.
+- **Parses real order text**: digits, fractions and mixed fractions (`2 1/2`, `3 ½`), "half", "a couple", word numbers, `10#`, `x3`, `qty 2`, trailing quantities, units like cs/case/caja/box, lb, kg, heads, dozen, bag/bolsa, bunch.
+- **Never guesses an amount** (new in v0.3.0): ranges (`3-4 cs`, `2 to 3 bags`) and vague words ("a few", "several", "some") become SS003 "how many?" with the reason, instead of a guess or a dropped line.
 - **Matches to your catalog**: customer aliases → catalog aliases (any language you list) → fuzzy scoring with shorthand ("alb" → albacore) and typo tolerance.
 - **Handles ambiguity honestly**: shows candidates; breaks a tie only when the customer's history points to exactly one.
 - **Fits units**: 48 ea → 2 cs from pack sizes; kg → lb; flags half cases and bare counts.
@@ -25,7 +26,7 @@ sku-snap is that tool. It helps **order-desk reps at small and mid-size distribu
 - **Outputs** a table, a stable JSON contract, or an ERP-import CSV; `--clarify` drafts the message to the customer.
 - **Learns**: `sku-snap learn` stores "this customer's phrase = this SKU".
 - **Checks your catalog** (new in v0.2.0): `sku-snap check-catalog` finds aliases shared by two SKUs, customer aliases pointing at deleted SKUs, conflicting alias rows, unknown units and duplicate names (CC001 to CC008), the things that quietly make matching worse.
-- **Measures itself** (new in v0.2.0): `sku-snap bench` scores the matcher against a labelled benchmark ([`bench/`](bench/README.md): 40 fictional orders, 123 lines) and reports SKU accuracy, **unsafe lines** (marked ok but wrong, or silently dropped) and per-rule precision/recall. CI fails if it regresses.
+- **Measures itself** (v0.2.0, extended in v0.3.0): `sku-snap bench` scores the matcher against a labelled benchmark ([`bench/`](bench/README.md): 52 fictional orders, 149 lines) and reports SKU accuracy, **unsafe lines** (marked ok but wrong, or silently dropped) and per-rule precision/recall. CI fails if it regresses.
 - **Offline, zero runtime dependencies**, exit codes `0` clean / `1` review / `2` error.
 
 ## Launch video
@@ -46,7 +47,7 @@ Python 3.10+ standard library (`csv`, `json`, `difflib`, `unicodedata`, `argpars
 ## Getting started
 
 ```bash
-pip install "git+https://github.com/AagamS06/sku-snap.git@v0.2.0"
+pip install "git+https://github.com/AagamS06/sku-snap.git@v0.3.0"
 git clone https://github.com/AagamS06/sku-snap.git && cd sku-snap   # for the examples
 
 sku-snap match examples/orders/luigis-text.txt --catalog examples/catalog.csv \
@@ -101,15 +102,15 @@ sku-snap bench bench
 ```
 
 ```text
-sku-snap bench: 40 cases, 123 lines
-  sku accuracy     98.4%
-  line accuracy    95.9%   (sku + qty + unit + exact flags)
-  status accuracy  97.6%   (ok vs review)
-  unsafe lines     2        (marked ok but wrong or should be reviewed)
-  exact cases      35/40
+sku-snap bench: 52 cases, 149 lines
+  sku accuracy     99.3%
+  line accuracy    97.3%   (sku + qty + unit + exact flags)
+  status accuracy  98.0%   (ok vs review)
+  unsafe lines     1        (marked ok but wrong or should be reviewed)
+  exact cases      50/52
 ```
 
-On the **held-out** cases (written after the last fixes, never tuned against) it is 94.7% SKU accuracy with 2 unsafe lines: both are order lines dropped as chatter (`qty 2 cs iceberg`, `a couple bags of rice`). Full per-rule table, the list of misses and how to add cases: [bench/README.md](bench/README.md).
+The honest number is the newest **held-out** batch (`n01`–`n12`, written before the v0.3.0 fixes and never tuned against): 96.2% SKU accuracy, 1 unsafe line (`3) 10 lb atlantic salmon` in a numbered list is read as 3 lb). That is the next fix. The v0.2.0 held-out misses (`qty 2`, "a couple", `2 1/2`, `3-4`, "bolsas") are fixed. Full per-rule table, the list of misses and how to add cases: [bench/README.md](bench/README.md).
 
 More: `--format json` (contract in [Architecture.md](Architecture.md#key-apis--integrations)), `--format csv --out order.csv` for an ERP import, `sku-snap learn ...` to remember a correction. Development: `pip install -e ".[dev]" && ruff check . && python -m pytest -q`.
 
@@ -134,7 +135,7 @@ docs/media/    launch video and cover
 
 ## Roadmap
 
-Phase 0 setup and Phase 1 MVP are done; Phase 2 hardening is mostly done in v0.2.0 (benchmark, catalog validator, fuzz tests, lint). Next: fix the held-out misses (`qty 2`, "a couple", mixed fractions, ranges, more Spanish/Asian number and unit words) and per-catalog thresholds; then a local review queue, OCR extra and ERP export profiles. Details in [Phases.md](Phases.md).
+Phase 0 setup and Phase 1 MVP are done; Phase 2 hardening is mostly done (v0.2.0 benchmark, catalog validator, fuzz tests, lint; v0.3.0 held-out fixes, ranges/vague amounts, Spanish units, stricter unsafe metric). Next: numbered-list markers (`1) 2 cs`), order numbers read as quantities, a fresh held-out batch, per-catalog thresholds and Chinese/Korean/Japanese number words; then a local review queue, OCR extra and ERP export profiles. Details in [Phases.md](Phases.md).
 
 ## Docs
 

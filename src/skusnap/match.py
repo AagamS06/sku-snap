@@ -228,7 +228,7 @@ def match_lines(parsed: list[ParsedLine], catalog: dict[str, Item], aliases: dic
         if item is None:
             ranked = rank(phrase, catalog)
             top_score, top = ranked[0]
-            if p.qty is None and top_score < s.chatter_score:
+            if p.qty is None and p.qty_hint is None and top_score < s.chatter_score:
                 ignored.append({"line_no": p.line_no, "raw": p.raw})   # greeting / sign-off
                 continue
             ln.candidates = [{"sku": it.sku, "name": it.name, "score": sc}
@@ -256,7 +256,8 @@ def match_lines(parsed: list[ParsedLine], catalog: dict[str, Item], aliases: dic
         ln.sku, ln.name = item.sku, item.name
         if p.qty is None:
             ln.unit = item.unit
-            ln.flags.append(Flag("SS003", f"how many {item.unit} of {item.name}?"))
+            why = f" ({p.qty_hint})" if p.qty_hint else ""
+            ln.flags.append(Flag("SS003", f"how many {item.unit} of {item.name}?{why}"))
         else:
             resolve_unit(ln, item)
         if not item.in_stock:

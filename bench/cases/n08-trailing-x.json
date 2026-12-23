@@ -1,0 +1,20 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "DAI-BUT-UNS",
+      "qty": 2,
+      "unit": "cs",
+      "flags": [
+        "SS012"
+      ]
+    },
+    {
+      "sku": "DRY-EGG-LG",
+      "qty": 3,
+      "unit": "dz",
+      "flags": []
+    }
+  ],
+  "ignored": 0
+}

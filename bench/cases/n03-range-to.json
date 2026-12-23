@@ -1,0 +1,22 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "DRY-FLR-50",
+      "qty": null,
+      "unit": "bag",
+      "flags": [
+        "SS003"
+      ]
+    },
+    {
+      "sku": "SEA-SHR-1620",
+      "qty": null,
+      "unit": "lb",
+      "flags": [
+        "SS003"
+      ]
+    }
+  ],
+  "ignored": 0
+}

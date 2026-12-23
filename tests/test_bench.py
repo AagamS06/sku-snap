@@ -57,7 +57,7 @@ def test_bad_expected_file_is_input_error(tmp_path):
 
 def test_shipped_benchmark_meets_baseline(capsys):
     # guards against regressions; raise the bar as the misses listed in Memory.md get fixed
-    code = main(["bench", str(ROOT / "bench"), "--min-sku-accuracy", "0.97", "--max-unsafe", "2",
+    code = main(["bench", str(ROOT / "bench"), "--min-sku-accuracy", "0.97", "--max-unsafe", "1",
                  "--format", "json"])
     data = json.loads(capsys.readouterr().out)
     assert code == 0
@@ -66,7 +66,8 @@ def test_shipped_benchmark_meets_baseline(capsys):
 
 def test_bench_cli_threshold_and_filter(capsys):
     assert main(["bench", str(ROOT / "bench"), "--cases", "0*", "--max-unsafe", "0"]) == 0
-    assert main(["bench", str(ROOT / "bench"), "--cases", "h*", "--max-unsafe", "0"]) == 1
+    assert main(["bench", str(ROOT / "bench"), "--cases", "h*", "--max-unsafe", "0"]) == 0
+    assert main(["bench", str(ROOT / "bench"), "--cases", "n*", "--max-unsafe", "0"]) == 1
     assert "threshold failed" in capsys.readouterr().err
     assert main(["bench", str(ROOT / "bench"), "--cases", "zzz*"]) == 2
     assert main(["bench", "no-such-dir"]) == 2

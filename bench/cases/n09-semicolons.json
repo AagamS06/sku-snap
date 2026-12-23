@@ -1,0 +1,24 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "MEA-CHK-BRS",
+      "qty": 5,
+      "unit": "lb",
+      "flags": []
+    },
+    {
+      "sku": "DAI-MLK-WHL",
+      "qty": 2,
+      "unit": "gal",
+      "flags": []
+    },
+    {
+      "sku": "PRD-CIL-30",
+      "qty": 1,
+      "unit": "cs",
+      "flags": []
+    }
+  ],
+  "ignored": 0
+}
