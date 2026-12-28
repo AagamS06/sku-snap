@@ -1,0 +1,20 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "PRD-ROM-24",
+      "qty": null,
+      "unit": "cs",
+      "flags": [
+        "SS003"
+      ]
+    },
+    {
+      "sku": "PRD-AVO-48",
+      "qty": 2,
+      "unit": "cs",
+      "flags": []
+    }
+  ],
+  "ignored": 0
+}

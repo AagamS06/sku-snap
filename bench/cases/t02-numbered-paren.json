@@ -1,0 +1,24 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "DRY-FLR-50",
+      "qty": 4,
+      "unit": "bag",
+      "flags": []
+    },
+    {
+      "sku": "DRY-SUG-25",
+      "qty": 2,
+      "unit": "bag",
+      "flags": []
+    },
+    {
+      "sku": "DRY-EGG-LG",
+      "qty": 6,
+      "unit": "dz",
+      "flags": []
+    }
+  ],
+  "ignored": 0
+}

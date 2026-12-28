@@ -1,0 +1,18 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "SEA-SHR-1620",
+      "qty": 10,
+      "unit": "lb",
+      "flags": []
+    },
+    {
+      "sku": "PRD-ONR-25",
+      "qty": 2,
+      "unit": "cs",
+      "flags": []
+    }
+  ],
+  "ignored": 1
+}

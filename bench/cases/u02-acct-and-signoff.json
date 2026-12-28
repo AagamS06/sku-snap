@@ -1,0 +1,18 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "CHE-MOZ-FRS",
+      "qty": 6,
+      "unit": "lb",
+      "flags": []
+    },
+    {
+      "sku": "CHE-PARM-GRT",
+      "qty": 2,
+      "unit": "bag",
+      "flags": []
+    }
+  ],
+  "ignored": 4
+}

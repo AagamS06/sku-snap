@@ -1,0 +1,18 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "SEA-SAL-ATL",
+      "qty": 10,
+      "unit": "lb",
+      "flags": []
+    },
+    {
+      "sku": "MEA-CHK-THG",
+      "qty": 5,
+      "unit": "lb",
+      "flags": []
+    }
+  ],
+  "ignored": 0
+}

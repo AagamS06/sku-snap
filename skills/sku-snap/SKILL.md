@@ -10,8 +10,8 @@ Turns free-text orders into catalog-matched lines and flags what needs a human. 
 ## 1. Install
 
 ```bash
-pip install "git+https://github.com/AagamS06/sku-snap.git@v0.3.0"
-sku-snap --version        # sku-snap 0.3.0
+pip install "git+https://github.com/AagamS06/sku-snap.git@v0.4.0"
+sku-snap --version        # sku-snap 0.4.0
 ```
 
 Requires Python 3.10+. No other dependencies. If `pip` is unavailable, clone the repo and run `PYTHONPATH=src python -m skusnap ...`.
@@ -20,7 +20,7 @@ Requires Python 3.10+. No other dependencies. If `pip` is unavailable, clone the
 
 You need an **order** and a **catalog**. Aliases and history are optional and per customer.
 
-**Order**: plain text, one item per line or comma-separated. Save what the user pasted to a file (or pipe it with `-`). Greetings and sign-offs are fine; they are ignored. Example (`examples/orders/luigis-text.txt` in the repo):
+**Order**: plain text, one item per line or comma-separated. Save what the user pasted to a file (or pipe it with `-`). Greetings and sign-offs are fine; they are ignored. Numbered lists (`1) 2 cs romaine`, `2. ...`, `(3) ...`) use the real quantity, and order / PO / invoice / account references, phone numbers, dates and clock times are ignored rather than read as quantities (`PO 5521: 2 cs ...` keeps the `2 cs` line). Example (`examples/orders/luigis-text.txt` in the repo):
 
 ```text
 Hey Sam, for tmrw pls:
@@ -58,7 +58,7 @@ sku-snap match ORDER.txt --catalog catalog.csv \
 
 sku-snap learn --catalog catalog.csv --aliases aliases.csv --customer ID --phrase "parm" --sku CHE-PARM-WHL
 sku-snap check-catalog --catalog catalog.csv [--aliases aliases.csv] [--format table|json] [--strict]
-sku-snap bench DIR [--cases GLOB] [--verbose] [--format table|json] [--min-sku-accuracy 0.97] [--max-unsafe 2]
+sku-snap bench DIR [--cases GLOB] [--verbose] [--format table|json] [--min-sku-accuracy 0.97] [--max-unsafe 0]
 sku-snap rules            # list flag ids (SS...) and catalog check ids (CC...)
 ```
 
@@ -134,5 +134,5 @@ Catalog checks (from `check-catalog`):
 - Do not invent catalog rows, prices, stock levels or customer history.
 - Keep order and catalog data local; do not paste it into web tools or other services.
 - No pricing, credit, delivery or legal advice; that is out of scope.
-- Known weak spots (measured in `bench/`, being fixed): numbered lists (`1) 2 cs romaine`) read the list number as the quantity, and chatter with a number (`order #4471`) shows up as an SS001 line. If an order has those, check each quantity against the message and say so.
+- Known weak spots (measured in `bench/`, all flagged for review rather than guessed): dash- or hash-numbered lists (`1 - 3 cs romaine` reads as a range, `#1 2 cs iceberg` loses the quantity) and international phone numbers with `+` (`+61 2 9555 0199` can become an extra SS001 line). If an order has those, check each review line against the message and say so.
 - Roadmap only (not available yet): photo/PDF/OCR input, web review queue, ERP export profiles, substitutions, LLM fallback. Say so if asked.

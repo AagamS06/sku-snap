@@ -36,6 +36,33 @@ _RANGE = re.compile(r"^(?P<a>\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(?P<b>\d+(?:\.\d+)?
 _VAGUE = re.compile(r"^(?P<w>a\s+few|few|several|some)\b(?:\s+of\b)?\s*(?P<rest>.*)$", re.I)
 _COUPLE = re.compile(r"^(?:a\s+)?couple\b(?:\s+of\b)?\s*(?P<rest>.*)$", re.I)
 _SPLIT = re.compile(r"[\n;]+")
+
+# Numbered-list markers: "1) ", "2. ", "(3) ". A dot only counts when a space follows,
+# so "1.5 lb" keeps its decimal.
+_LIST_MARKER = re.compile(r"^(?:\(\d{1,2}\)|\d{1,2}[.)])\s+(?=\S)")
+# Order / PO / invoice references. A whole line like "order #4471" is chatter; a prefix
+# like "PO 5521: 2 cs ..." is dropped and the rest is parsed. The id needs 2+ digits, so
+# "order 2 cs romaine" is still an order line.
+_REF_WORD = r"(?:order|po|p\.o\.|purchase\s+order|invoice|inv|ref|reference|acct|account|job)"
+_REF_ID = r"[a-z]{0,4}-?\d{2,}[\w/-]*"
+_REF_LINE = re.compile(rf"^{_REF_WORD}\s*(?:no\.?|num(?:ber)?|#)?\s*[:#]?\s*{_REF_ID}$", re.I)
+_REF_PREFIX = re.compile(rf"^{_REF_WORD}\s*(?:no\.?|num(?:ber)?|#)?\s*[:#]?\s*{_REF_ID}\s*[:\-–]\s+(?=\S)", re.I)
+# Phone numbers: digit groups (optionally "+61", "(02)") with 8+ digits in total.
+_PHONE = re.compile(r"(?<![\w/.])(?:\+\d{1,3}[\s-]?)?(?:\(\d{2,4}\)[\s-]?)?\d{2,4}(?:[\s-]\d{2,4}){1,3}(?![\w/])"
+                    r"|(?<![\w/.])\+?\d{8,}(?![\w/])")
+_DAYS = r"(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)[a-z]*\.?"
+_DATE_CTX = r"(?:for|on|by|due|delivery|deliver|del|date|dated)"
+# Dates: always "22/12/2026"; "19/12" or "12/19" only after a date word or a weekday,
+# so "1/2 cs" stays a fraction and "16/20 shrimp" stays a shrimp size.
+_DATE = re.compile(
+    rf"(?:\b{_DATE_CTX}\s+)?(?:\b{_DAYS}\s+)?\b\d{{1,2}}[/.-]\d{{1,2}}[/.-]\d{{2,4}}\b"
+    rf"|\b{_DATE_CTX}\s+(?:{_DAYS}\s+)?\d{{1,2}}/\d{{1,2}}\b"
+    rf"|\b{_DAYS}\s+\d{{1,2}}/\d{{1,2}}\b",
+    re.I,
+)
+# Clock times: "7am", "6:30 pm", "before 7am", "by 10:30".
+_TIME = re.compile(r"(?:\b(?:by|before|after|at|around|until)\s+)?\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b"
+                   r"|(?:\b(?:by|before|after|at|around|until)\s+)?\b\d{1,2}:\d{2}\b", re.I)
 _SUBSPLIT = re.compile(r"\s*(?:,|\band\b|&|\+)\s*(?=(?:\d|[½¼¾]|a\s|an\s|one\s|two\s|three\s|half\s|x\d))", re.I)
 _FILLER = re.compile(
     r"^(?:(?:could|can|would|will)\s+(?:you|we|i|ya|u)\s+(?:please\s+|pls\s+)?(?:send|get|add|grab|bring|do)"
@@ -79,6 +106,24 @@ def _strip_filler(text: str) -> str:
     return text
 
 
+def strip_noise(segment: str) -> str:
+    """Remove list markers, order references, phone numbers, dates and times.
+
+    These carry numbers that are not quantities. Returns "" when the whole
+    segment is a reference line ("order #4471", "PO 5521"), so it is ignored
+    as chatter instead of becoming an order line.
+    """
+    text = segment.strip(" -*•\t:.,")
+    text = _LIST_MARKER.sub("", text).strip(" -*•\t")
+    if _REF_LINE.match(text):
+        return ""
+    text = _REF_PREFIX.sub("", text)
+    for pat in (_DATE, _TIME):
+        text = pat.sub(" ", text)
+    text = _PHONE.sub(lambda m: " " if sum(c.isdigit() for c in m.group(0)) >= 8 else m.group(0), text)
+    return " ".join(text.split()).strip(" -*•\t:.,")
+
+
 def parse_segment(segment: str) -> tuple[float | None, str | None, str]:
     """Return (qty, unit, phrase) for one order segment."""
     qty, unit, phrase, _ = parse_segment_ex(segment)
@@ -92,7 +137,10 @@ def parse_segment_ex(segment: str) -> tuple[float | None, str | None, str, str |
     read as one number: a range ("3-4 cs") or a vague word ("a few bags").
     Such lines keep qty None so they are flagged SS003, never guessed.
     """
-    text = _strip_filler(segment.strip(" -*•\t:.,"))
+    text = strip_noise(segment)
+    if not text:
+        return None, None, "", None
+    text = _strip_filler(text)
     text = _QTY_MARKER.sub("", text).strip()          # "qty 2 cs iceberg", "Qty: 3 cs"
     text = re.sub(r"(\d)#", r"\1 #", text)          # "10#" -> "10 #"
     text = re.sub(r"(\d)([a-z]{2,})\b", r"\1 \2", text, flags=re.I)  # "2cs" -> "2 cs"

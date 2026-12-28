@@ -3,11 +3,11 @@
 A hand-labelled set of **fictional** orders for a fictional food distributor (no real customers, prices or orders). It measures how often sku-snap gets an order line right, and how often it gets one wrong *without flagging it*, which is the number that matters for an order desk.
 
 ```bash
-sku-snap bench bench                    # all 52 cases
-sku-snap bench bench --cases 'h*'       # only the held-out cases
+sku-snap bench bench                    # all 72 cases
+sku-snap bench bench --cases 'u*'       # only the newest held-out batch
 sku-snap bench bench --verbose          # list every mismatch
 sku-snap bench bench --format json      # machine-readable
-sku-snap bench bench --min-sku-accuracy 0.97 --max-unsafe 1   # what CI runs; exit 1 if it regresses
+sku-snap bench bench --min-sku-accuracy 0.97 --max-unsafe 0   # what CI runs; exit 1 if it regresses
 ```
 
 ## What's in it
@@ -24,7 +24,9 @@ sku-snap bench bench --min-sku-accuracy 0.97 --max-unsafe 1   # what CI runs; ex
 
 - `01`–`26` (85 lines): the development set, written first. Running it found two real bugs, which v0.2.0 fixes ("fresh" made "mozzarella" silently prefer *Fresh* Mozzarella; "Could you send 2 cs romaine" was dropped as chatter).
 - `h01`–`h14` (38 lines): the first held-out set, written **after** those fixes and scored once against v0.2.0. Its misses were then fixed in v0.3.0, so it is now a regression set, not an honest estimate.
-- `n01`–`n12` (26 lines): the second held-out set, written **before** the v0.3.0 fixes were coded and not tuned against. Its v0.3.0 numbers are the current honest estimate. Its remaining miss (numbered lists) will be fixed next, after which a new held-out batch is needed.
+- `n01`–`n12` (25 lines): the second held-out set, written **before** the v0.3.0 fixes were coded and scored once on v0.3.0 (96.2% SKU, 1 unsafe). Its misses were fixed in v0.4.0, so it is now a regression set.
+- `t01`–`t12` (27 lines): the third held-out set, written **before** the v0.4.0 fixes and scored once on v0.3.0 (78.1% SKU accuracy, 3 unsafe lines: numbered lists read the list number as the quantity). The v0.4.0 fixes were written with it in view, so it is now a regression set too.
+- `u01`–`u08` (16 lines): the fourth held-out set, written **after** the v0.4.0 fixes were coded and scored once (one label fixed afterwards: `u01` has one chatter line, not two). Its numbers are the current honest estimate; do not tune against it until a fifth batch exists.
 
 ## Metrics
 
@@ -35,6 +37,39 @@ Expected and predicted lines are aligned by SKU sequence, so one dropped line do
 - **status accuracy**: ok vs review agrees.
 - **unsafe lines**: lines marked `ok` whose SKU, quantity or unit is wrong, or that should have been reviewed, plus lines silently missing from the output. (v0.3.0 added the quantity and unit part: before, `10 lb` read as `3 lb` without a flag did not count as unsafe.) An unsafe line is an item that ships wrong (or not at all) without anyone looking.
 - **per-rule precision / recall** for every flag id.
+
+## Results (v0.4.0)
+
+| Set | Cases | Lines | SKU acc. | Line acc. | Status acc. | Unsafe |
+|---|---|---|---|---|---|---|
+| Development (`01`–`26`) | 26 | 85 | 100.0% | 100.0% | 100.0% | 0 |
+| First held-out (`h01`–`h14`), regression | 14 | 38 | 100.0% | 100.0% | 100.0% | 0 |
+| Second held-out (`n01`–`n12`), regression | 12 | 25 | 100.0% | 100.0% | 100.0% | 0 |
+| Third held-out (`t01`–`t12`), regression | 12 | 27 | 100.0% | 100.0% | 100.0% | 0 |
+| **Fourth held-out (`u01`–`u08`)** | 8 | 16 | **93.8%** | 62.5% | 62.5% | **0** |
+| All | 72 | 191 | 99.5% | 96.9% | 96.9% | 0 |
+
+The third held-out set scored 78.1% SKU accuracy and 3 unsafe lines on v0.3.0; the second scored 96.2% / 1. On the fourth, written after the fix, every miss is a line flagged for review that a rep would have accepted, never a wrong line marked ok. CI now fails on any unsafe line (`--max-unsafe 0`).
+
+What v0.4.0 fixed:
+
+| Order text | v0.3.0 | v0.4.0 |
+|---|---|---|
+| `3) 10 lb atlantic salmon`, `1) 10# atlantic salmon` | **3 lb / 1 lb, marked ok** (unsafe) | 10 lb |
+| `1. 2 cs romaine`, `(1) 4 bags flour` | 1 cs + SS010 / no qty + SS003 | 2 cs / 4 bag |
+| `- 1) romaine` | **1 cs, marked ok** (unsafe) | SS003 "how many?" |
+| `order #4471`, `order no. 88`, `Ref: TV-2291`, `acct 30217` | SS001 line with qty 4471 / 88 / 2291 | ignored as chatter |
+| `PO 5521: 2 cs cherry tomatoes` | no qty, SS003 + SS010 | 2 cs |
+| `ring 0412 345 678`, `for Fri 19/12:`, `Order for 22/12/2026` | SS001 line with qty 678 / 1.58 / 0.006 | ignored as chatter |
+
+Still open (fourth held-out set, not tuned against):
+
+| Case | Order text | What happens | Planned fix |
+|---|---|---|---|
+| u01 | `1 - 3 cs romaine` (dash-numbered list) | read as the range 1-3, SS003 (flagged, safe) | read `N - ` as a list marker when every line in the message starts that way |
+| u04 | `#1 2 cs iceberg` | no qty, SS003 + SS010 (flagged) | `#N` followed by a quantity is a list marker (`10#` stays pounds) |
+| u07 | `3. 2 x 50lb flour` | right qty, SS010 + SS012 (flagged) | read `x 50lb` as the pack size |
+| u08 | `Call Sam on +61 2 9555 0199 re invoice 5521` | split at `+`, extra SS001 line | don't split on `+` inside a phone number |
 
 ## Results (v0.3.0)
 
@@ -58,7 +93,7 @@ What v0.3.0 fixed (all v0.2.0 held-out misses):
 | `3-4 cs romaine`, `2 to 3 bags flour` | 3 cs / unknown item | SS003 "how many?" (a range (3-4) was given) |
 | `tres bolsas harina` | right SKU, SS010 | 3 bag, no flag (bolsa, botella, libra, docena, manojo, galón added) |
 
-Still open (second held-out set, not tuned against):
+Open after v0.3.0 (second held-out set; all fixed in v0.4.0):
 
 | Case | Order text | What happens | Planned fix |
 |---|---|---|---|

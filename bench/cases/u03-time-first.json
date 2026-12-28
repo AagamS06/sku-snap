@@ -1,0 +1,18 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "PRD-AVO-48",
+      "qty": 4,
+      "unit": "cs",
+      "flags": []
+    },
+    {
+      "sku": "MEA-CHK-BRS",
+      "qty": 10,
+      "unit": "lb",
+      "flags": []
+    }
+  ],
+  "ignored": 1
+}

@@ -1,0 +1,26 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "PRD-AVO-48",
+      "qty": 2,
+      "unit": "cs",
+      "flags": []
+    },
+    {
+      "sku": "DRY-EGG-LG",
+      "qty": 1,
+      "unit": "dz",
+      "flags": []
+    },
+    {
+      "sku": "PRD-LEM-115",
+      "qty": 0.5,
+      "unit": "cs",
+      "flags": [
+        "SS009"
+      ]
+    }
+  ],
+  "ignored": 0
+}

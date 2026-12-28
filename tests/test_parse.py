@@ -1,6 +1,6 @@
 import pytest
 
-from skusnap.parse import parse_order, parse_segment, parse_segment_ex
+from skusnap.parse import parse_order, parse_segment, parse_segment_ex, strip_noise
 
 
 @pytest.mark.parametrize("text,qty,unit,phrase", [
@@ -84,3 +84,62 @@ def test_ranges_and_vague_lines_are_not_dropped_as_chatter():
         ("PRD-ROM-24", None, ["SS003"]), ("PRD-LIM-200", None, ["SS003"])]
     assert "a range (3-4) was given" in lines[0].flags[0].message
     assert len(ignored) == 1
+
+
+@pytest.mark.parametrize("text,qty,unit,phrase", [
+    ("1) 2 cs romaine", 2, "cs", "romaine"),
+    ("3) 10 lb atlantic salmon", 10, "lb", "atlantic salmon"),
+    ("2. 4 bags flour", 4, "bag", "flour"),
+    ("(3) 6 dz eggs", 6, "dz", "eggs"),
+    ("- 2) 2 cs avocado", 2, "cs", "avocado"),
+    ("1) 10# atlantic salmon", 10, "lb", "atlantic salmon"),
+    ("2) a dozen eggs", 1, "dz", "eggs"),
+    ("1) romaine", None, None, "romaine"),         # marker only: no quantity, so SS003 later
+    ("1.5 lb albacore", 1.5, "lb", "albacore"),     # a decimal is not a list marker
+    ("PO 5521: 2 cs cherry tomatoes", 2, "cs", "cherry tomatoes"),
+    ("PO#77810 - 3 bags rice", 3, "bag", "rice"),
+    ("2 cs romaine for 19/12", 2, "cs", "romaine"),
+    ("10 lb 16/20 shrimp", 10, "lb", "16/20 shrimp"),  # shrimp size is not a date
+    ("1/2 cs lemons", 0.5, "cs", "lemons"),         # a fraction is not a date
+])
+def test_list_markers_references_and_dates_are_not_quantities(text, qty, unit, phrase):
+    assert parse_segment(text) == (qty, unit, phrase)
+
+
+@pytest.mark.parametrize("text", [
+    "order #4471", "order no. 88", "PO 5521", "Ref: TV-2291", "invoice 3310", "acct 30217",
+])
+def test_reference_lines_become_chatter(text):
+    assert strip_noise(text) == ""
+    assert parse_segment(text) == (None, None, "")
+
+
+@pytest.mark.parametrize("text,left", [
+    ("ring 0412 345 678", "ring"),
+    ("Call (02) 9555 0100 when you're 10 min away", "Call when you're 10 min away"),
+    ("call 0400000000", "call"),
+    ("deliver before 7am pls", "deliver pls"),
+    ("need by 6:30am thurs", "need thurs"),
+    ("Order for 22/12/2026", "Order"),
+    ("for Fri 19/12:", ""),
+    ("delivery 12/19 if possible", "if possible"),
+    ("10-12 lb shrimp", "10-12 lb shrimp"),          # a range keeps its numbers (SS003 later)
+    ("2 1/2 cs lemons", "2 1/2 cs lemons"),
+    ("order 2 cs romaine", "order 2 cs romaine"),    # "order" without a 2+ digit id is not a reference
+])
+def test_phone_numbers_dates_and_times_are_removed(text, left):
+    assert strip_noise(text) == left
+
+
+def test_numbered_order_and_chatter_end_to_end():
+    from pathlib import Path
+
+    from skusnap.catalog import load_catalog
+    from skusnap.match import match_lines
+    root = Path(__file__).resolve().parents[1] / "bench"
+    catalog = load_catalog(root / "catalog.csv")
+    text = "Hi it's Marco, order #4471\n1) 2 cs romaine\n2) 10 lb atlantic salmon\nring 0412 345 678"
+    lines, ignored = match_lines(parse_order(text), catalog, {}, [])
+    assert [(ln.sku, ln.qty, ln.unit, [f.id for f in ln.flags]) for ln in lines] == [
+        ("PRD-ROM-24", 2, "cs", []), ("SEA-SAL-ATL", 10, "lb", [])]
+    assert len(ignored) == 3

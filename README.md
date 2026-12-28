@@ -17,7 +17,8 @@ sku-snap is that tool. It helps **order-desk reps at small and mid-size distribu
 ## Features
 
 - **Parses real order text**: digits, fractions and mixed fractions (`2 1/2`, `3 ½`), "half", "a couple", word numbers, `10#`, `x3`, `qty 2`, trailing quantities, units like cs/case/caja/box, lb, kg, heads, dozen, bag/bolsa, bunch.
-- **Never guesses an amount** (new in v0.3.0): ranges (`3-4 cs`, `2 to 3 bags`) and vague words ("a few", "several", "some") become SS003 "how many?" with the reason, instead of a guess or a dropped line.
+- **Reads numbered lists and ignores reference numbers** (new in v0.4.0): `1) 2 cs romaine`, `2. 4 bags flour`, `(3) 6 dz eggs` use the real quantity, not the list number; order / PO / invoice / account references (`order #4471`, `PO 5521: 2 cs ...`), phone numbers, dates (`for Fri 19/12`, `22/12/2026`) and clock times (`before 7am`) are never read as quantities. Fractions (`1/2 cs`) and shrimp sizes (`16/20`) are left alone.
+- **Never guesses an amount** (v0.3.0): ranges (`3-4 cs`, `2 to 3 bags`) and vague words ("a few", "several", "some") become SS003 "how many?" with the reason, instead of a guess or a dropped line.
 - **Matches to your catalog**: customer aliases → catalog aliases (any language you list) → fuzzy scoring with shorthand ("alb" → albacore) and typo tolerance.
 - **Handles ambiguity honestly**: shows candidates; breaks a tie only when the customer's history points to exactly one.
 - **Fits units**: 48 ea → 2 cs from pack sizes; kg → lb; flags half cases and bare counts.
@@ -26,7 +27,7 @@ sku-snap is that tool. It helps **order-desk reps at small and mid-size distribu
 - **Outputs** a table, a stable JSON contract, or an ERP-import CSV; `--clarify` drafts the message to the customer.
 - **Learns**: `sku-snap learn` stores "this customer's phrase = this SKU".
 - **Checks your catalog** (new in v0.2.0): `sku-snap check-catalog` finds aliases shared by two SKUs, customer aliases pointing at deleted SKUs, conflicting alias rows, unknown units and duplicate names (CC001 to CC008), the things that quietly make matching worse.
-- **Measures itself** (v0.2.0, extended in v0.3.0): `sku-snap bench` scores the matcher against a labelled benchmark ([`bench/`](bench/README.md): 52 fictional orders, 149 lines) and reports SKU accuracy, **unsafe lines** (marked ok but wrong, or silently dropped) and per-rule precision/recall. CI fails if it regresses.
+- **Measures itself** (v0.2.0, extended in v0.3.0 and v0.4.0): `sku-snap bench` scores the matcher against a labelled benchmark ([`bench/`](bench/README.md): 72 fictional orders, 191 lines, four held-out batches) and reports SKU accuracy, **unsafe lines** (marked ok but wrong, or silently dropped) and per-rule precision/recall. CI fails on a single unsafe line.
 - **Offline, zero runtime dependencies**, exit codes `0` clean / `1` review / `2` error.
 
 ## Launch video
@@ -47,7 +48,7 @@ Python 3.10+ standard library (`csv`, `json`, `difflib`, `unicodedata`, `argpars
 ## Getting started
 
 ```bash
-pip install "git+https://github.com/AagamS06/sku-snap.git@v0.3.0"
+pip install "git+https://github.com/AagamS06/sku-snap.git@v0.4.0"
 git clone https://github.com/AagamS06/sku-snap.git && cd sku-snap   # for the examples
 
 sku-snap match examples/orders/luigis-text.txt --catalog examples/catalog.csv \
@@ -102,15 +103,44 @@ sku-snap bench bench
 ```
 
 ```text
-sku-snap bench: 52 cases, 149 lines
-  sku accuracy     99.3%
-  line accuracy    97.3%   (sku + qty + unit + exact flags)
-  status accuracy  98.0%   (ok vs review)
-  unsafe lines     1        (marked ok but wrong or should be reviewed)
-  exact cases      50/52
+sku-snap bench: 72 cases, 191 lines
+  sku accuracy     99.5%
+  line accuracy    96.9%   (sku + qty + unit + exact flags)
+  status accuracy  96.9%   (ok vs review)
+  unsafe lines     0        (marked ok but wrong or should be reviewed)
+  exact cases      68/72
 ```
 
-The honest number is the newest **held-out** batch (`n01`–`n12`, written before the v0.3.0 fixes and never tuned against): 96.2% SKU accuracy, 1 unsafe line (`3) 10 lb atlantic salmon` in a numbered list is read as 3 lb). That is the next fix. The v0.2.0 held-out misses (`qty 2`, "a couple", `2 1/2`, `3-4`, "bolsas") are fixed. Full per-rule table, the list of misses and how to add cases: [bench/README.md](bench/README.md).
+The honest number is the newest **held-out** batch (`u01`–`u08`, written after the v0.4.0 fixes were coded and scored once): 93.8% SKU accuracy and **0 unsafe lines**. Its misses are all flagged for review, not shipped wrong: `1 - 3 cs` dash-numbered lists read as a range (SS003), `#1 2 cs` hash-numbered lists, and a `+61` phone number split at the `+`. Those are the next fixes. Full per-rule table, the list of misses and how to add cases: [bench/README.md](bench/README.md).
+
+### Numbered orders with reference numbers (v0.4.0)
+
+```bash
+sku-snap match examples/orders/luigis-numbered-po.txt --catalog examples/catalog.csv \
+  --customer luigis --aliases examples/aliases.csv --history examples/history.jsonl
+```
+
+```text
+Hi Sam, PO 5521 from Luigi's
+1) 2 cs romaine
+2) 10 lb atlantic salmon
+3) 4 dozen eggs
+4) half case lemons
+for Fri 19/12, deliver before 7am
+ring 0400 000 000 if anything's short
+```
+
+```text
+#  STATUS  QTY  UNIT  SKU          ITEM                    FLAGS
+3  ok      2    cs    PRD-ROM-24   Romaine Hearts 24ct     -
+4  ok      10   lb    SEA-SAL-ATL  Atlantic Salmon Fillet  -
+5  ok      4    dz    DRY-EGG-LG   Large Eggs              -
+6  REVIEW  0.5  cs    PRD-LEM-115  Lemons 115ct            SS009
+
+4 lines, 3 ok, 1 need review, 5 ignored (chatter)  [customer: luigis]
+```
+
+v0.3.0 read the same message as 1 cs romaine, **2 lb salmon marked ok**, 3 dz eggs, an unknown item `4) half case lemons` and a line `for Fri 19/12` with quantity 1.58.
 
 More: `--format json` (contract in [Architecture.md](Architecture.md#key-apis--integrations)), `--format csv --out order.csv` for an ERP import, `sku-snap learn ...` to remember a correction. Development: `pip install -e ".[dev]" && ruff check . && python -m pytest -q`.
 
@@ -135,7 +165,7 @@ docs/media/    launch video and cover
 
 ## Roadmap
 
-Phase 0 setup and Phase 1 MVP are done; Phase 2 hardening is mostly done (v0.2.0 benchmark, catalog validator, fuzz tests, lint; v0.3.0 held-out fixes, ranges/vague amounts, Spanish units, stricter unsafe metric). Next: numbered-list markers (`1) 2 cs`), order numbers read as quantities, a fresh held-out batch, per-catalog thresholds and Chinese/Korean/Japanese number words; then a local review queue, OCR extra and ERP export profiles. Details in [Phases.md](Phases.md).
+Phase 0 setup and Phase 1 MVP are done; Phase 2 hardening is mostly done (v0.2.0 benchmark, catalog validator, fuzz tests, lint; v0.3.0 held-out fixes, ranges/vague amounts, Spanish units, stricter unsafe metric; v0.4.0 numbered lists, reference numbers, phones, dates and times, CI gate at 0 unsafe lines). Next: dash- and hash-numbered lists (`1 - 3 cs`, `#1 2 cs`), `+61` phone numbers, per-catalog thresholds and Chinese/Korean/Japanese number words; then a local review queue, OCR extra and ERP export profiles. Details in [Phases.md](Phases.md).
 
 ## Docs
 

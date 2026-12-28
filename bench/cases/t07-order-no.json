@@ -1,0 +1,18 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "CHE-PARM-WHL",
+      "qty": 5,
+      "unit": "lb",
+      "flags": []
+    },
+    {
+      "sku": "DAI-MLK-WHL",
+      "qty": 2,
+      "unit": "gal",
+      "flags": []
+    }
+  ],
+  "ignored": 2
+}
