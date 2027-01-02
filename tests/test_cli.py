@@ -49,3 +49,19 @@ def test_csv_output(tmp_path):
     main(["match", str(EX / "orders" / "email-po.txt"), "--catalog", CAT, "--format", "csv", "--out", str(out)])
     head = out.read_text().splitlines()[0]
     assert head == "line_no,sku,qty,unit,name,status,flags,raw"
+
+
+def test_dash_list_example_matches_readme(capsys):
+    code = main(["match", str(EX / "orders" / "luigis-dash-list.txt"), "--catalog", CAT, "--customer", "luigis",
+                 "--aliases", str(EX / "aliases.csv"), "--history", str(EX / "history.jsonl"), "--format", "json"])
+    assert code == 1
+    data = json.loads(capsys.readouterr().out)
+    got = [(ln["sku"], ln["qty"], ln["unit"], [f["id"] for f in ln["flags"]]) for ln in data["lines"]]
+    assert got == [("PRD-ROM-24", 3, "cs", []), ("CHE-PARM-GRT", 2, "bag", ["SS015"]),
+                   ("PRD-TOM-ROMA", 2, "cs", []), ("PRD-LEM-115", None, "cs", ["SS003"])]
+    assert data["summary"]["ignored"] == 3
+
+
+def test_rules_lists_ss015(capsys):
+    assert main(["rules"]) == 0
+    assert "SS015" in capsys.readouterr().out

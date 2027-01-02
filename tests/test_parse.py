@@ -143,3 +143,67 @@ def test_numbered_order_and_chatter_end_to_end():
     assert [(ln.sku, ln.qty, ln.unit, [f.id for f in ln.flags]) for ln in lines] == [
         ("PRD-ROM-24", 2, "cs", []), ("SEA-SAL-ATL", 10, "lb", [])]
     assert len(ignored) == 3
+
+
+# v0.5.0: dash- and hash-numbered lists, pack sizes, +country-code phones, trailing references
+def test_dash_numbered_list_is_a_list_not_ranges():
+    lines = parse_order("Morning!\n1 - 3 cs romaine\n2 - 2 cs lemons\n3 - 4 bags rice")
+    got = [(ln.qty, ln.unit, ln.phrase) for ln in lines if ln.phrase and ln.qty]
+    assert got == [(3, "cs", "romaine"), (2, "cs", "lemons"), (4, "bag", "rice")]
+    assert lines[1].raw == "1 - 3 cs romaine"          # raw keeps the marker
+
+
+@pytest.mark.parametrize("text", [
+    "1 - 2 cs iceberg",                                # a lone spaced range
+    "1-2 cs lemons\n2-3 cs limes",                     # unspaced dashes stay ranges even in sequence
+    "2 - 3 cs lemons\n3 - 4 cs limes",                 # not numbered from 1
+])
+def test_dash_ranges_outside_a_numbered_list_stay_ranges(text):
+    for ln in parse_order(text):
+        assert ln.qty is None and ln.qty_hint and ln.qty_hint.startswith("a range")
+
+
+@pytest.mark.parametrize("text,qty,unit,phrase", [
+    ("#1 2 cs iceberg", 2, "cs", "iceberg"),
+    ("#3 two cs romaine", 2, "cs", "romaine"),
+])
+def test_hash_marker_before_a_quantity(text, qty, unit, phrase):
+    (ln,) = parse_order(text)
+    assert (ln.qty, ln.unit, ln.phrase) == (qty, unit, phrase)
+
+
+def test_hash_numbered_sequence_and_lone_can_size():
+    a, b = parse_order("#1 romaine 2 cs\n#2 lemons 1 cs")
+    assert (a.qty, a.phrase, b.qty, b.phrase) == (2, "romaine", 1, "lemons")
+    (c,) = parse_order("#10 can tomatoes")
+    assert c.qty is None and "#10" in c.phrase            # a can size, not a list marker
+
+
+@pytest.mark.parametrize("text,qty,unit,phrase,pack", [
+    ("2 x 50lb flour", 2, None, "flour", (50, "lb")),
+    ("2x50# flour", 2, None, "flour", (50, "lb")),
+    ("3 x 5 lb bags shredded mozz", 3, "bag", "shredded mozz", (5, "lb")),
+    ("1 x 25kg flour", 1, None, "flour", (25, "kg")),
+    ("2 x 24 ct romaine", 2, None, "romaine", (24, "ea")),
+    ("2 x romaine", 2, None, "romaine", None),
+    ("2 extra cs cilantro", 2, "cs", "cilantro", None),
+    ("1 more cs romaine", 1, "cs", "romaine", None),
+])
+def test_pack_size_and_extra_words(text, qty, unit, phrase, pack):
+    (ln,) = parse_order(text)
+    assert (ln.qty, ln.unit, ln.phrase, ln.pack) == (qty, unit, phrase, pack)
+
+
+@pytest.mark.parametrize("text", [
+    "Call Sam on +61 2 9555 0199 re invoice 5521",
+    "ring me on +61 412 555 019 if short",
+    "ref job 4471",
+])
+def test_intl_phones_and_trailing_refs_are_chatter(text):
+    lines = parse_order(text)
+    assert len(lines) == 1 and lines[0].qty is None and not any(c.isdigit() for c in lines[0].phrase)
+
+
+def test_plus_still_splits_items():
+    got = [(ln.qty, ln.phrase) for ln in parse_order("2 cs limes+1 cs lemons + 3 cs avocado")]
+    assert got == [(2, "limes"), (1, "lemons"), (3, "avocado")]

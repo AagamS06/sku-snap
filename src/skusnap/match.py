@@ -28,6 +28,7 @@ RULES: dict[str, tuple[str, str]] = {
     "SS012": ("info", "No unit given; assumed the selling unit"),
     "SS013": ("info", "Line expanded from a previous order"),
     "SS014": ("review", "No unit given and the quantity looks like a pack count"),
+    "SS015": ("review", "Pack size written in the order does not match the catalog"),
 }
 
 STOPWORDS = {"of", "the", "some", "de", "del", "la", "el", "los", "las", "for", "pls", "please"}
@@ -147,10 +148,35 @@ def _pick_history(history: list[dict], rep: dict) -> dict | None:
     return history[-1]
 
 
-def resolve_unit(line: Line, item: Item) -> None:
+def check_pack(line: Line, item: Item, pack: tuple[float, str]) -> bool:
+    """Compare a written pack size ("2 x 50lb") with the catalog.
+
+    Returns True when it matches the item's pack (the line is then in selling
+    units, no SS012 needed). Otherwise adds SS015 and returns False.
+    """
+    size, unit = pack
+    if item.pack_size and item.pack_unit:
+        conv = convert(size, unit, item.pack_unit)
+        if conv is not None and abs(conv - item.pack_size) < 0.01 * item.pack_size:
+            return True
+        line.flags.append(Flag("SS015", f"ordered {_fmt(size)} {unit} packs; {item.sku} is "
+                               f"{_fmt(item.pack_size)} {item.pack_unit} per {item.unit}"))
+    else:
+        line.flags.append(Flag("SS015", f"ordered {_fmt(size)} {unit} packs; {item.sku} has no pack size "
+                               f"in the catalog (sold per {item.unit})"))
+    return False
+
+
+def resolve_unit(line: Line, item: Item, pack: tuple[float, str] | None = None) -> None:
     """Fit the ordered quantity/unit to the item's selling unit."""
     if line.qty is None:
         return
+    if pack is not None:
+        if not check_pack(line, item, pack):
+            line.unit = line.unit or item.unit
+            return
+        if line.unit is None:
+            line.unit = item.unit
     if line.unit is None:
         line.unit = item.unit
         line.flags.append(Flag("SS012", f"assumed {item.unit}"))
@@ -259,7 +285,7 @@ def match_lines(parsed: list[ParsedLine], catalog: dict[str, Item], aliases: dic
             why = f" ({p.qty_hint})" if p.qty_hint else ""
             ln.flags.append(Flag("SS003", f"how many {item.unit} of {item.name}?{why}"))
         else:
-            resolve_unit(ln, item)
+            resolve_unit(ln, item, p.pack)
         if not item.in_stock:
             ln.flags.append(Flag("SS006", f"{item.sku} is marked out of stock"))
         lines.append(ln)

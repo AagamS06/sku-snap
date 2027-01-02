@@ -3,8 +3,8 @@
 A hand-labelled set of **fictional** orders for a fictional food distributor (no real customers, prices or orders). It measures how often sku-snap gets an order line right, and how often it gets one wrong *without flagging it*, which is the number that matters for an order desk.
 
 ```bash
-sku-snap bench bench                    # all 72 cases
-sku-snap bench bench --cases 'u*'       # only the newest held-out batch
+sku-snap bench bench                    # all 91 cases
+sku-snap bench bench --cases 'w*'       # only the newest held-out batch
 sku-snap bench bench --verbose          # list every mismatch
 sku-snap bench bench --format json      # machine-readable
 sku-snap bench bench --min-sku-accuracy 0.97 --max-unsafe 0   # what CI runs; exit 1 if it regresses
@@ -26,7 +26,9 @@ sku-snap bench bench --min-sku-accuracy 0.97 --max-unsafe 0   # what CI runs; ex
 - `h01`–`h14` (38 lines): the first held-out set, written **after** those fixes and scored once against v0.2.0. Its misses were then fixed in v0.3.0, so it is now a regression set, not an honest estimate.
 - `n01`–`n12` (25 lines): the second held-out set, written **before** the v0.3.0 fixes were coded and scored once on v0.3.0 (96.2% SKU, 1 unsafe). Its misses were fixed in v0.4.0, so it is now a regression set.
 - `t01`–`t12` (27 lines): the third held-out set, written **before** the v0.4.0 fixes and scored once on v0.3.0 (78.1% SKU accuracy, 3 unsafe lines: numbered lists read the list number as the quantity). The v0.4.0 fixes were written with it in view, so it is now a regression set too.
-- `u01`–`u08` (16 lines): the fourth held-out set, written **after** the v0.4.0 fixes were coded and scored once (one label fixed afterwards: `u01` has one chatter line, not two). Its numbers are the current honest estimate; do not tune against it until a fifth batch exists.
+- `u01`–`u08` (16 lines): the fourth held-out set, written **after** the v0.4.0 fixes were coded and scored once on v0.4.0 (93.8% SKU, 0 unsafe; one label fixed afterwards: `u01` has one chatter line, not two). Its misses were fixed in v0.5.0, so it is now a regression set.
+- `v01`–`v10` (22 lines): the fifth held-out set, written **before** the v0.5.0 fixes were coded and scored once on v0.4.0 (91.3% SKU, 65.2% line accuracy, 0 unsafe). The v0.5.0 fixes were written with it in view, so it is now a regression set.
+- `w01`–`w09` (16 lines): the sixth held-out set, written **after** the v0.5.0 fixes were coded and scored once. Its numbers are the current honest estimate; do not tune against it until a seventh batch exists.
 
 ## Metrics
 
@@ -38,20 +40,38 @@ Expected and predicted lines are aligned by SKU sequence, so one dropped line do
 - **unsafe lines**: lines marked `ok` whose SKU, quantity or unit is wrong, or that should have been reviewed, plus lines silently missing from the output. (v0.3.0 added the quantity and unit part: before, `10 lb` read as `3 lb` without a flag did not count as unsafe.) An unsafe line is an item that ships wrong (or not at all) without anyone looking.
 - **per-rule precision / recall** for every flag id.
 
-## Results (v0.4.0)
+## Results (v0.5.0)
 
 | Set | Cases | Lines | SKU acc. | Line acc. | Status acc. | Unsafe |
 |---|---|---|---|---|---|---|
 | Development (`01`–`26`) | 26 | 85 | 100.0% | 100.0% | 100.0% | 0 |
-| First held-out (`h01`–`h14`), regression | 14 | 38 | 100.0% | 100.0% | 100.0% | 0 |
-| Second held-out (`n01`–`n12`), regression | 12 | 25 | 100.0% | 100.0% | 100.0% | 0 |
-| Third held-out (`t01`–`t12`), regression | 12 | 27 | 100.0% | 100.0% | 100.0% | 0 |
-| **Fourth held-out (`u01`–`u08`)** | 8 | 16 | **93.8%** | 62.5% | 62.5% | **0** |
-| All | 72 | 191 | 99.5% | 96.9% | 96.9% | 0 |
+| Held-out `h`, `n`, `t` (regression) | 38 | 90 | 100.0% | 100.0% | 100.0% | 0 |
+| Fourth held-out (`u01`–`u08`), now regression | 8 | 15 | 100.0% | 100.0% | 100.0% | 0 |
+| Fifth held-out (`v01`–`v10`), now regression | 10 | 22 | 100.0% | 100.0% | 100.0% | 0 |
+| **Sixth held-out (`w01`–`w09`)** | 9 | 16 | **100.0%** | 93.8% | 93.8% | **0** |
+| All | 91 | 228 | 100.0% | 99.6% | 99.6% | 0 |
 
-The third held-out set scored 78.1% SKU accuracy and 3 unsafe lines on v0.3.0; the second scored 96.2% / 1. On the fourth, written after the fix, every miss is a line flagged for review that a rep would have accepted, never a wrong line marked ok. CI now fails on any unsafe line (`--max-unsafe 0`).
+The fifth set scored 91.3% SKU accuracy on v0.4.0 (one line, `1 x 25lb bag sugar`, matched Grated Parmesan, but with a review flag), with 0 unsafe lines; the fourth scored 93.8% / 0. CI still fails on any unsafe line.
 
-What v0.4.0 fixed:
+What v0.5.0 fixed:
+
+| Order text | v0.4.0 | v0.5.0 |
+|---|---|---|
+| `1 - 3 cs romaine` / `2 - 2 cs lemons` (numbered 1, 2) | no qty, SS003 "range" | 3 cs / 2 cs (a lone `1 - 2 cs iceberg` is still SS003) |
+| `#1 2 cs iceberg`, `#1 romaine 2 cs` / `#2 ...` | no qty, SS003 + SS010 | 2 cs (`#10 can tomatoes` alone is left alone) |
+| `2 x 50lb flour`, `3 x 5lb bags shredded mozz` | right qty, SS010 + SS012 | 2 bag / 3 bag, no flag |
+| `2 x 25lb flour` (catalog: 50 lb bag) | SS010 + SS012 | **SS015** "ordered 25 lb packs; DRY-FLR-50 is 50 lb per bag" |
+| `1 x 25lb bag sugar` | **Grated Parmesan**, SS010 | Granulated Sugar 25lb, no flag |
+| `Call Sam on +61 2 9555 0199 re invoice 5521`, `ref job 4471` | extra SS001 line (qty 61 / 4471) | ignored as chatter |
+| `also 1 more cs romaine` | SS010 + SS012 | 1 cs (SS007: romaine is on two lines) |
+
+Still open (sixth held-out set, not tuned against):
+
+| Case | Order text | What happens | Planned fix |
+|---|---|---|---|
+| w08 | `2 x 2lb smoked salmon` (catalog: `Smoked Salmon Sliced 2lb`, sold `ea`, no `pack_size`) | SS015 review (flagged, safe) | read a size from the catalog name, or have `check-catalog` warn when a name has a size but `pack_size` is empty |
+
+### What v0.4.0 fixed
 
 | Order text | v0.3.0 | v0.4.0 |
 |---|---|---|
@@ -62,7 +82,7 @@ What v0.4.0 fixed:
 | `PO 5521: 2 cs cherry tomatoes` | no qty, SS003 + SS010 | 2 cs |
 | `ring 0412 345 678`, `for Fri 19/12:`, `Order for 22/12/2026` | SS001 line with qty 678 / 1.58 / 0.006 | ignored as chatter |
 
-Still open (fourth held-out set, not tuned against):
+Open after v0.4.0 (fourth held-out set; all fixed in v0.5.0):
 
 | Case | Order text | What happens | Planned fix |
 |---|---|---|---|

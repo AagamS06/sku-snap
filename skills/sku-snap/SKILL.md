@@ -10,8 +10,8 @@ Turns free-text orders into catalog-matched lines and flags what needs a human. 
 ## 1. Install
 
 ```bash
-pip install "git+https://github.com/AagamS06/sku-snap.git@v0.4.0"
-sku-snap --version        # sku-snap 0.4.0
+pip install "git+https://github.com/AagamS06/sku-snap.git@v0.5.0"
+sku-snap --version        # sku-snap 0.5.0
 ```
 
 Requires Python 3.10+. No other dependencies. If `pip` is unavailable, clone the repo and run `PYTHONPATH=src python -m skusnap ...`.
@@ -20,7 +20,7 @@ Requires Python 3.10+. No other dependencies. If `pip` is unavailable, clone the
 
 You need an **order** and a **catalog**. Aliases and history are optional and per customer.
 
-**Order**: plain text, one item per line or comma-separated. Save what the user pasted to a file (or pipe it with `-`). Greetings and sign-offs are fine; they are ignored. Numbered lists (`1) 2 cs romaine`, `2. ...`, `(3) ...`) use the real quantity, and order / PO / invoice / account references, phone numbers, dates and clock times are ignored rather than read as quantities (`PO 5521: 2 cs ...` keeps the `2 cs` line). Example (`examples/orders/luigis-text.txt` in the repo):
+**Order**: plain text, one item per line or comma-separated. Save what the user pasted to a file (or pipe it with `-`). Greetings and sign-offs are fine; they are ignored. Numbered lists (`1) 2 cs romaine`, `2. ...`, `(3) ...`) use the real quantity, and order / PO / invoice / account references, phone numbers, dates and clock times are ignored rather than read as quantities (`PO 5521: 2 cs ...` keeps the `2 cs` line). Lines numbered `1 - ...`, `2 - ...` (from 1) and `#1 2 cs ...` are lists too; a lone `1 - 2 cs` is a range. A pack size after the quantity (`2 x 50lb flour`) is checked against the catalog's `pack_size`. Example (`examples/orders/luigis-text.txt` in the repo):
 
 ```text
 Hey Sam, for tmrw pls:
@@ -111,6 +111,7 @@ Lead with the summary (`6 ok, 3 need review`), then list each review line with i
 | SS012 | info | no unit, selling unit assumed | mention if relevant |
 | SS013 | info | line copied from a previous order | name the order date |
 | SS014 | review | bare count looks like pack units ("120 eggs") | ask which unit was meant |
+| SS015 | review | pack size in the order ("2 x 25lb flour") differs from the catalog, or the SKU has no `pack_size` | say the catalog pack and ask which size was meant |
 
 Catalog checks (from `check-catalog`):
 

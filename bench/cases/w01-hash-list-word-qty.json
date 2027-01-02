@@ -1,0 +1,18 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "PRD-ROM-24",
+      "qty": 2,
+      "unit": "cs",
+      "flags": []
+    },
+    {
+      "sku": "DRY-FLR-50",
+      "qty": 1,
+      "unit": "bag",
+      "flags": []
+    }
+  ],
+  "ignored": 0
+}

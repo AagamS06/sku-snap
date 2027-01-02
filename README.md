@@ -18,16 +18,17 @@ sku-snap is that tool. It helps **order-desk reps at small and mid-size distribu
 
 - **Parses real order text**: digits, fractions and mixed fractions (`2 1/2`, `3 ½`), "half", "a couple", word numbers, `10#`, `x3`, `qty 2`, trailing quantities, units like cs/case/caja/box, lb, kg, heads, dozen, bag/bolsa, bunch.
 - **Reads numbered lists and ignores reference numbers** (new in v0.4.0): `1) 2 cs romaine`, `2. 4 bags flour`, `(3) 6 dz eggs` use the real quantity, not the list number; order / PO / invoice / account references (`order #4471`, `PO 5521: 2 cs ...`), phone numbers, dates (`for Fri 19/12`, `22/12/2026`) and clock times (`before 7am`) are never read as quantities. Fractions (`1/2 cs`) and shrimp sizes (`16/20`) are left alone.
+- **Reads dash- and hash-numbered lists and pack sizes** (new in v0.5.0): lines numbered `1 - 3 cs romaine`, `2 - ...` are a list (a lone `1 - 2 cs` is still a range), `#1 2 cs iceberg` uses 2, and `2 x 50lb flour` reads `50lb` as the pack size and checks it against the catalog: a mismatch (`2 x 25lb flour` when the catalog sells 50 lb bags) gets the new review flag **SS015**. `+61 2 9555 0199` and `... re invoice 5521` at the end of a line are ignored.
 - **Never guesses an amount** (v0.3.0): ranges (`3-4 cs`, `2 to 3 bags`) and vague words ("a few", "several", "some") become SS003 "how many?" with the reason, instead of a guess or a dropped line.
 - **Matches to your catalog**: customer aliases → catalog aliases (any language you list) → fuzzy scoring with shorthand ("alb" → albacore) and typo tolerance.
 - **Handles ambiguity honestly**: shows candidates; breaks a tie only when the customer's history points to exactly one.
 - **Fits units**: 48 ea → 2 cs from pack sizes; kg → lb; flags half cases and bare counts.
 - **Repeats orders**: "same as last Friday" / "the usual" expands from history.
-- **14 flag rules** (SS001 to SS014) with info vs review levels; `sku-snap rules` lists them.
+- **15 flag rules** (SS001 to SS015) with info vs review levels; `sku-snap rules` lists them.
 - **Outputs** a table, a stable JSON contract, or an ERP-import CSV; `--clarify` drafts the message to the customer.
 - **Learns**: `sku-snap learn` stores "this customer's phrase = this SKU".
 - **Checks your catalog** (new in v0.2.0): `sku-snap check-catalog` finds aliases shared by two SKUs, customer aliases pointing at deleted SKUs, conflicting alias rows, unknown units and duplicate names (CC001 to CC008), the things that quietly make matching worse.
-- **Measures itself** (v0.2.0, extended in v0.3.0 and v0.4.0): `sku-snap bench` scores the matcher against a labelled benchmark ([`bench/`](bench/README.md): 72 fictional orders, 191 lines, four held-out batches) and reports SKU accuracy, **unsafe lines** (marked ok but wrong, or silently dropped) and per-rule precision/recall. CI fails on a single unsafe line.
+- **Measures itself** (v0.2.0, extended in every release since): `sku-snap bench` scores the matcher against a labelled benchmark ([`bench/`](bench/README.md): 91 fictional orders, 228 lines, six held-out batches) and reports SKU accuracy, **unsafe lines** (marked ok but wrong, or silently dropped) and per-rule precision/recall. CI fails on a single unsafe line.
 - **Offline, zero runtime dependencies**, exit codes `0` clean / `1` review / `2` error.
 
 ## Launch video
@@ -48,7 +49,7 @@ Python 3.10+ standard library (`csv`, `json`, `difflib`, `unicodedata`, `argpars
 ## Getting started
 
 ```bash
-pip install "git+https://github.com/AagamS06/sku-snap.git@v0.4.0"
+pip install "git+https://github.com/AagamS06/sku-snap.git@v0.5.0"
 git clone https://github.com/AagamS06/sku-snap.git && cd sku-snap   # for the examples
 
 sku-snap match examples/orders/luigis-text.txt --catalog examples/catalog.csv \
@@ -103,15 +104,51 @@ sku-snap bench bench
 ```
 
 ```text
-sku-snap bench: 72 cases, 191 lines
-  sku accuracy     99.5%
-  line accuracy    96.9%   (sku + qty + unit + exact flags)
-  status accuracy  96.9%   (ok vs review)
+sku-snap bench: 91 cases, 228 lines
+  sku accuracy     100.0%
+  line accuracy    99.6%   (sku + qty + unit + exact flags)
+  status accuracy  99.6%   (ok vs review)
   unsafe lines     0        (marked ok but wrong or should be reviewed)
-  exact cases      68/72
+  exact cases      90/91
 ```
 
-The honest number is the newest **held-out** batch (`u01`–`u08`, written after the v0.4.0 fixes were coded and scored once): 93.8% SKU accuracy and **0 unsafe lines**. Its misses are all flagged for review, not shipped wrong: `1 - 3 cs` dash-numbered lists read as a range (SS003), `#1 2 cs` hash-numbered lists, and a `+61` phone number split at the `+`. Those are the next fixes. Full per-rule table, the list of misses and how to add cases: [bench/README.md](bench/README.md).
+The honest number is the newest **held-out** batch (`w01`–`w09`, written after the v0.5.0 fixes were coded and scored once): 100% SKU accuracy, 93.8% line accuracy and **0 unsafe lines**. Its one miss is flagged, not shipped wrong: `2 x 2lb smoked salmon` gets SS015 because the 2 lb pack is only in the catalog *name*, not in `pack_size`. The fifth batch (`v01`–`v10`) was written before the fixes and scored once on v0.4.0: 91.3% SKU, 0 unsafe. Full per-rule table, the list of misses and how to add cases: [bench/README.md](bench/README.md).
+
+### Dash-numbered lists and pack sizes (v0.5.0)
+
+```bash
+sku-snap match examples/orders/luigis-dash-list.txt --catalog examples/catalog.csv \
+  --customer luigis --aliases examples/aliases.csv --history examples/history.jsonl --clarify
+```
+
+```text
+Morning Sam, for Tues:
+1 - 3 cs romaine
+2 - 2 x 10lb grated parmesan
+3 - 2 x 25lb roma tomatoes
+4 - 1 - 2 cs lemons
+Call me on +61 2 9555 0199 re invoice 5521
+```
+
+```text
+#  STATUS  QTY  UNIT  SKU           ITEM                     FLAGS
+3  ok      3    cs    PRD-ROM-24    Romaine Hearts 24ct      -
+4  REVIEW  2    bag   CHE-PARM-GRT  Parmesan Grated 5lb Bag  SS015
+5  ok      2    cs    PRD-TOM-ROMA  Roma Tomatoes 25lb       -
+6  REVIEW  -    cs    PRD-LEM-115   Lemons 115ct             SS003
+
+4 lines, 2 ok, 2 need review, 3 ignored (chatter)  [customer: luigis]
+```
+
+```text
+Hi luigis,
+Thanks for the order. A few quick checks before we confirm:
+- "2 - 2 x 10lb grated parmesan": ordered 10 lb packs; CHE-PARM-GRT is 5 lb per bag. Which size did you mean?
+- "4 - 1 - 2 cs lemons": how many cs of Lemons 115ct?
+Everything else is good to go.
+```
+
+v0.4.0 put all 5 lines on review: every list line read as a range (`1 - 3` → SS003, no quantity), and the phone number was split at `+` into an unknown item with quantity 61.
 
 ### Numbered orders with reference numbers (v0.4.0)
 
@@ -165,7 +202,7 @@ docs/media/    launch video and cover
 
 ## Roadmap
 
-Phase 0 setup and Phase 1 MVP are done; Phase 2 hardening is mostly done (v0.2.0 benchmark, catalog validator, fuzz tests, lint; v0.3.0 held-out fixes, ranges/vague amounts, Spanish units, stricter unsafe metric; v0.4.0 numbered lists, reference numbers, phones, dates and times, CI gate at 0 unsafe lines). Next: dash- and hash-numbered lists (`1 - 3 cs`, `#1 2 cs`), `+61` phone numbers, per-catalog thresholds and Chinese/Korean/Japanese number words; then a local review queue, OCR extra and ERP export profiles. Details in [Phases.md](Phases.md).
+Phase 0 setup and Phase 1 MVP are done; Phase 2 hardening is mostly done (v0.2.0 benchmark, catalog validator, fuzz tests, lint; v0.3.0 held-out fixes, ranges/vague amounts, Spanish units, stricter unsafe metric; v0.4.0 numbered lists, reference numbers, phones, dates and times, CI gate at 0 unsafe lines; v0.5.0 dash- and hash-numbered lists, pack sizes with SS015, `+61` phones, trailing references). Next: pack sizes written in catalog names, per-catalog thresholds and Chinese/Korean/Japanese number words; then a local review queue, OCR extra and ERP export profiles. Details in [Phases.md](Phases.md).
 
 ## Docs
 

@@ -1,0 +1,12 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "PRD-AVO-48",
+      "qty": 2,
+      "unit": "cs",
+      "flags": []
+    }
+  ],
+  "ignored": 1
+}

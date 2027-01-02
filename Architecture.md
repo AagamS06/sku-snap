@@ -13,7 +13,7 @@ flowchart LR
     E -- one candidate in history --> F[resolve unit<br/>units.py + pack size]
     E -- several --> R[flag SS002 + candidates]
     E -- no --> F
-    F --> G[flags SS001 to SS014]
+    F --> G[flags SS001 to SS015]
     R --> G
     G --> O[report.py<br/>table / JSON / CSV / clarify]
     O --> X[exit 0 clean · 1 review · 2 error]
@@ -74,7 +74,7 @@ ParsedLine  line_no, raw, qty?, unit?, phrase, repeat?        (parse.py)
 Item        sku, name, unit, pack_size?, pack_unit?, aliases[], in_stock   (catalog.py)
 Line        line_no, raw, qty?, unit?, sku?, name?, score, source,
             candidates[{sku,name,score}], flags[Flag]          (match.py)
-Flag        id (SS001..SS014), message, level (info|review)
+Flag        id (SS001..SS015), message, level (info|review)
 ```
 
 `source` is one of `customer-alias`, `catalog-alias`, `fuzzy`, `history`, `none`.

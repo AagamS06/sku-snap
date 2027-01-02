@@ -35,7 +35,8 @@
 - [x] Fix the held-out benchmark misses: `qty 2` marker, "a couple"/"a few", mixed fractions (`2 1/2`), ranges (`3-4` → SS003), Spanish unit words (bolsa) (v0.3.0)
 - [x] Second held-out batch (`n01`–`n12`) written before the fixes; unsafe metric now counts wrong qty/unit on ok lines (v0.3.0)
 - [x] Numbered-list markers (`1) 2 cs`, `2.`, `(3)`) and order / PO / invoice references, phone numbers, dates and times as chatter (second held-out misses); third held-out batch `t01`–`t12` scored before the fix, fourth `u01`–`u08` after it; CI gate `--max-unsafe 0` (v0.4.0)
-- [ ] Fourth held-out misses: dash- and hash-numbered lists (`1 - 3 cs`, `#1 2 cs`), `x 50lb` pack size, `+61` phone numbers split at `+`; then a fifth held-out batch
+- [x] Fourth held-out misses: dash- and hash-numbered lists (`1 - 3 cs`, `#1 2 cs`), `x 50lb` pack size with the SS015 check, `+61` phone numbers split at `+`; fifth held-out batch `v01`–`v10` scored before the fix, sixth `w01`–`w09` after it (v0.5.0)
+- [ ] Pack sizes written only in catalog names (`Smoked Salmon Sliced 2lb`): read them or warn in `check-catalog`; then a seventh held-out batch
 
 **Exit criteria:** benchmark published with per-rule precision; no crash on 1,000 fuzzed orders.
 

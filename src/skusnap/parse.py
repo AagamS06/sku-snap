@@ -36,6 +36,17 @@ _RANGE = re.compile(r"^(?P<a>\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(?P<b>\d+(?:\.\d+)?
 _VAGUE = re.compile(r"^(?P<w>a\s+few|few|several|some)\b(?:\s+of\b)?\s*(?P<rest>.*)$", re.I)
 _COUPLE = re.compile(r"^(?:a\s+)?couple\b(?:\s+of\b)?\s*(?P<rest>.*)$", re.I)
 _SPLIT = re.compile(r"[\n;]+")
+# Message-level list markers (v0.5.0). "1 - 3 cs romaine" on its own is a range (SS003), but
+# lines "1 - ...", "2 - ...", "3 - ..." numbered 1, 2, 3 are a list: the number is a marker.
+# Only a spaced dash counts ("1-3 cs" stays a range). "#1 2 cs iceberg" is a marker when a
+# quantity follows or the hash lines are numbered 1, 2, 3; a lone "#10 can tomatoes" is left alone.
+_DASH_MARK = re.compile(r"^[-*•]?\s*(?P<n>\d{1,2})\s+[-–]\s+(?=\S)")
+_HASH_MARK = re.compile(r"^[-*•]?\s*#(?P<n>\d{1,3})\s+(?=\S)")
+_QTY_START = re.compile(r"^(?:\d|[½¼¾]|(?:a|an|one|two|three|four|five|six|half|couple)\b)", re.I)
+# Pack size after the quantity: "2 x 50lb flour", "3 x 5 lb bags mozz", "2x50# flour".
+_PACK = re.compile(rf"^x\s*(?P<n>{_NUM})\s*(?P<u>[a-z]+\b|#)\s*(?P<rest>.*)$", re.I)
+_PACK_UNITS = {"lb", "kg", "oz", "ea"}
+_EXTRA_WORDS = {"more", "extra"}
 
 # Numbered-list markers: "1) ", "2. ", "(3) ". A dot only counts when a space follows,
 # so "1.5 lb" keeps its decimal.
@@ -45,10 +56,16 @@ _LIST_MARKER = re.compile(r"^(?:\(\d{1,2}\)|\d{1,2}[.)])\s+(?=\S)")
 # "order 2 cs romaine" is still an order line.
 _REF_WORD = r"(?:order|po|p\.o\.|purchase\s+order|invoice|inv|ref|reference|acct|account|job)"
 _REF_ID = r"[a-z]{0,4}-?\d{2,}[\w/-]*"
-_REF_LINE = re.compile(rf"^{_REF_WORD}\s*(?:no\.?|num(?:ber)?|#)?\s*[:#]?\s*{_REF_ID}$", re.I)
+_REF_LINE = re.compile(rf"^(?:re\s+)?(?:{_REF_WORD}\s+)?{_REF_WORD}\s*(?:no\.?|num(?:ber)?|#)?\s*[:#]?\s*{_REF_ID}$",
+                       re.I)
+# A reference at the END of a line ("call Sam re invoice 5521", "ref job 4471") is dropped too;
+# inline it needs 3+ digits so "romaine order 22" style typos are not eaten.
+_REF_TAIL = re.compile(rf"(?:^|\s)(?:re\s+)?(?:{_REF_WORD}\s+)?{_REF_WORD}\s*(?:no\.?|num(?:ber)?|#)?\s*[:#]?\s*"
+                       rf"[a-z]{{0,4}}-?\d{{3,}}[\w/-]*\s*$", re.I)
 _REF_PREFIX = re.compile(rf"^{_REF_WORD}\s*(?:no\.?|num(?:ber)?|#)?\s*[:#]?\s*{_REF_ID}\s*[:\-–]\s+(?=\S)", re.I)
 # Phone numbers: digit groups (optionally "+61", "(02)") with 8+ digits in total.
-_PHONE = re.compile(r"(?<![\w/.])(?:\+\d{1,3}[\s-]?)?(?:\(\d{2,4}\)[\s-]?)?\d{2,4}(?:[\s-]\d{2,4}){1,3}(?![\w/])"
+# After a "+61" country code the area code may be one digit ("+61 2 9555 0199").
+_PHONE = re.compile(r"(?<![\w/.])(?:\+\d{1,3}[\s-]?\d{1,4}|(?:\(\d{2,4}\)[\s-]?)?\d{2,4})(?:[\s-]\d{2,4}){1,3}(?![\w/])"
                     r"|(?<![\w/.])\+?\d{8,}(?![\w/])")
 _DAYS = r"(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)[a-z]*\.?"
 _DATE_CTX = r"(?:for|on|by|due|delivery|deliver|del|date|dated)"
@@ -81,6 +98,7 @@ class ParsedLine:
     repeat: dict | None = None  # {"weekday": "friday"} or {} for "last order"
     notes: list[str] = field(default_factory=list)
     qty_hint: str | None = None  # why qty is None although the line asks for an amount ("3-4", "a few")
+    pack: tuple[float, str] | None = None  # pack size the customer wrote ("2 x 50lb" -> (50.0, "lb"))
 
 
 def _to_number(tok: str) -> float | None:
@@ -118,6 +136,7 @@ def strip_noise(segment: str) -> str:
     if _REF_LINE.match(text):
         return ""
     text = _REF_PREFIX.sub("", text)
+    text = _REF_TAIL.sub("", text)
     for pat in (_DATE, _TIME):
         text = pat.sub(" ", text)
     text = _PHONE.sub(lambda m: " " if sum(c.isdigit() for c in m.group(0)) >= 8 else m.group(0), text)
@@ -137,20 +156,27 @@ def parse_segment_ex(segment: str) -> tuple[float | None, str | None, str, str |
     read as one number: a range ("3-4 cs") or a vague word ("a few bags").
     Such lines keep qty None so they are flagged SS003, never guessed.
     """
+    qty, unit, phrase, hint, _ = parse_segment_full(segment)
+    return qty, unit, phrase, hint
+
+
+def parse_segment_full(segment: str) -> tuple[float | None, str | None, str, str | None, tuple[float, str] | None]:
+    """Like parse_segment_ex, plus the pack size written after the quantity ("2 x 50lb flour")."""
     text = strip_noise(segment)
     if not text:
-        return None, None, "", None
+        return None, None, "", None, None
     text = _strip_filler(text)
     text = _QTY_MARKER.sub("", text).strip()          # "qty 2 cs iceberg", "Qty: 3 cs"
     text = re.sub(r"(\d)#", r"\1 #", text)          # "10#" -> "10 #"
     text = re.sub(r"(\d)([a-z]{2,})\b", r"\1 \2", text, flags=re.I)  # "2cs" -> "2 cs"
     words = text.split()
     if not words:
-        return None, None, "", None
+        return None, None, "", None, None
 
     qty: float | None = None
     unit: str | None = None
     hint: str | None = None
+    pack: tuple[float, str] | None = None
     lead_read = False  # a quantity (or an explicit non-quantity) was read at the start
 
     m_mixed, m_range = _MIXED.match(text), _RANGE.match(text)
@@ -177,6 +203,16 @@ def parse_segment_ex(segment: str) -> tuple[float | None, str | None, str, str |
         if m and _to_number(m.group("qty")) is not None:
             qty = _to_number(m.group("qty"))
             words = m.group("rest").split()
+            if m.group("x2"):                           # "2 x 50 lb flour": keep the x for the pack check
+                words = ["x", *words]
+
+    if qty is not None and words:
+        m_pack = _PACK.match(" ".join(words))
+        pu = normalise_unit(m_pack.group("u")) if m_pack else None
+        if m_pack and pu in _PACK_UNITS and _to_number(m_pack.group("n")):
+            pack, words = (float(_to_number(m_pack.group("n")) or 0), pu), m_pack.group("rest").split()
+        if words and words[0].lower() in _EXTRA_WORDS:      # "1 more cs romaine"
+            words = words[1:]
 
     if (qty is not None or lead_read) and words:
         u = normalise_unit(words[0])
@@ -201,7 +237,7 @@ def parse_segment_ex(segment: str) -> tuple[float | None, str | None, str, str |
     # "dozen eggs" with qty -> unit dz
     if unit is None and phrase.lower().startswith("dozen "):
         unit, phrase = "dz", phrase[6:]
-    return qty, unit, phrase, hint
+    return qty, unit, phrase, hint, pack
 
 
 def _fmt_num(tok: str) -> str:
@@ -224,28 +260,56 @@ def parse_order(text: str) -> list[ParsedLine]:
     """Split a message into ParsedLines (line numbers are 1-based segments)."""
     out: list[ParsedLine] = []
     n = 0
-    for chunk in _SPLIT.split(text):
-        chunk = chunk.strip()
-        if not chunk:
-            continue
-        for seg in _split_commas(chunk):
+    chunks = [c.strip() for c in _SPLIT.split(text) if c.strip()]
+    markers = _list_markers(chunks)
+    for ci, chunk in enumerate(chunks):
+        body = chunk[markers[ci]:] if ci in markers else chunk
+        prefix = chunk[: len(chunk) - len(body)]
+        for si, seg in enumerate(_split_commas(body)):
             seg = seg.strip()
             if not seg:
                 continue
             n += 1
+            raw = (prefix + seg) if si == 0 and prefix else seg
             rep = detect_repeat(seg)
             if rep is not None:
-                out.append(ParsedLine(n, seg, None, None, "", repeat=rep))
+                out.append(ParsedLine(n, raw, None, None, "", repeat=rep))
                 continue
-            qty, unit, phrase, hint = parse_segment_ex(seg)
-            out.append(ParsedLine(n, seg, qty, unit, phrase, qty_hint=hint))
+            qty, unit, phrase, hint, pack = parse_segment_full(seg)
+            out.append(ParsedLine(n, raw, qty, unit, phrase, qty_hint=hint, pack=pack))
     return out
+
+
+def _is_sequence(nums: list[int]) -> bool:
+    return len(nums) >= 2 and nums == list(range(1, len(nums) + 1))
+
+
+def _list_markers(chunks: list[str]) -> dict[int, int]:
+    """Return {chunk index: marker length} for dash- and hash-numbered list lines."""
+    found: dict[int, int] = {}
+    dash = {i: m for i, c in enumerate(chunks) if (m := _DASH_MARK.match(c))}
+    if _is_sequence([int(m.group("n")) for m in dash.values()]):
+        found.update({i: m.end() for i, m in dash.items()})
+    hashed = {i: m for i, c in enumerate(chunks) if (m := _HASH_MARK.match(c))}
+    seq = _is_sequence([int(m.group("n")) for m in hashed.values()])
+    for i, m in hashed.items():
+        if seq or _QTY_START.match(chunks[i][m.end():]):
+            found[i] = m.end()
+    return found
 
 
 def _split_commas(chunk: str) -> list[str]:
     # split on commas always (greetings like "Hey Sam, for tmrw:" become chatter),
     # and on and/&/+ only when the next part starts with a quantity
+    # A "+" inside a phone number ("+61 2 9555 0199") is not an "and".
+    def keep_plus(m: re.Match) -> str:
+        return m.group(0).replace("+", _PLUS) if sum(c.isdigit() for c in m.group(0)) >= 8 else m.group(0)
+
     parts: list[str] = []
     for piece in chunk.split(","):
-        parts.extend(_SUBSPLIT.split(piece))
+        piece = _PHONE.sub(keep_plus, piece)
+        parts.extend(p.replace(_PLUS, "+") for p in _SUBSPLIT.split(piece))
     return parts
+
+
+_PLUS = "\ue000"

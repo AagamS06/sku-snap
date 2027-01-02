@@ -50,7 +50,7 @@ sku-snap is a small, inspectable baseline for G1 to G5 and the supplier side of 
 - Ambiguity handling with candidates; resolved from the customer's history when exactly one candidate was ordered before.
 - Unit fitting: exact conversions (dz↔ea, kg↔lb, oz→lb) and catalog pack sizes (24 ea per cs).
 - "Same as last Friday" / "the usual" expansion from history.
-- 14 flag rules (SS001 to SS014) with info vs review levels.
+- 15 flag rules (SS001 to SS015) with info vs review levels.
 - Output as table, JSON (stable contract) or ERP-import CSV; `--clarify` draft message.
 - `learn` command to store customer aliases; `rules` to list flags.
 - Exit codes 0 / 1 / 2. Python 3.10+, no runtime dependencies.

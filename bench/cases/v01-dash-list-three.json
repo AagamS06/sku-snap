@@ -1,0 +1,24 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "PRD-AVO-48",
+      "qty": 2,
+      "unit": "cs",
+      "flags": []
+    },
+    {
+      "sku": "PRD-CIL-30",
+      "qty": 1,
+      "unit": "cs",
+      "flags": []
+    },
+    {
+      "sku": "DRY-RCE-JAS",
+      "qty": 4,
+      "unit": "bag",
+      "flags": []
+    }
+  ],
+  "ignored": 4
+}

@@ -1,0 +1,20 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "MEA-CHK-BRS",
+      "qty": 22.046,
+      "unit": "lb",
+      "flags": [
+        "SS005"
+      ]
+    },
+    {
+      "sku": "CHE-MOZ-SHR",
+      "qty": 3,
+      "unit": "bag",
+      "flags": []
+    }
+  ],
+  "ignored": 0
+}

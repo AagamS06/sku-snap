@@ -1,0 +1,18 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "PRD-TOM-ROMA",
+      "qty": 4,
+      "unit": "cs",
+      "flags": []
+    },
+    {
+      "sku": "DAI-MLK-WHL",
+      "qty": 2,
+      "unit": "gal",
+      "flags": []
+    }
+  ],
+  "ignored": 2
+}

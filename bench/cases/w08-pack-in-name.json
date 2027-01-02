@@ -1,0 +1,12 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "SEA-SAL-SMK",
+      "qty": 2,
+      "unit": "ea",
+      "flags": []
+    }
+  ],
+  "ignored": 0
+}

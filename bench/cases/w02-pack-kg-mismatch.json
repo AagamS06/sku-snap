@@ -1,0 +1,14 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "DRY-FLR-50",
+      "qty": 1,
+      "unit": "bag",
+      "flags": [
+        "SS015"
+      ]
+    }
+  ],
+  "ignored": 0
+}

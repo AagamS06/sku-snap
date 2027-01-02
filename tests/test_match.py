@@ -108,3 +108,38 @@ def test_soft_word_in_phrase_still_helps():
 def test_polite_request_is_not_chatter():
     lines, ignored = run("Could you send 2 cs romaine")
     assert [ln.sku for ln in lines] == ["PRD-ROM-24"] and not ignored
+
+
+BENCH = Path(__file__).resolve().parents[1] / "bench"
+
+
+def run_bench(text):
+    return match_lines(parse_order(text), load_catalog(BENCH / "catalog.csv"), {}, [])
+
+
+def test_pack_size_matching_catalog_is_ok():
+    (flour, mozz), _ = run_bench("2 x 50lb flour\n3 x 5lb bags shredded mozz")
+    assert (flour.sku, flour.qty, flour.unit, ids(flour)) == ("DRY-FLR-50", 2, "bag", set())
+    assert (mozz.sku, mozz.qty, mozz.unit, ids(mozz)) == ("CHE-MOZ-SHR", 3, "bag", set())
+
+
+def test_pack_size_in_other_units_converts():
+    (ln,), _ = run_bench("1 x 22.68kg flour")        # 22.68 kg = 50 lb
+    assert ids(ln) == set() and not ln.needs_review
+
+
+def test_pack_size_mismatch_is_flagged_ss015():
+    (ln,), _ = run_bench("2 x 25lb flour")
+    assert ln.sku == "DRY-FLR-50" and ids(ln) == {"SS015"} and ln.needs_review
+    assert "50 lb per bag" in ln.flags[0].message
+
+
+def test_pack_size_without_catalog_pack_is_flagged():
+    (ln,), _ = run_bench("2 x 2lb smoked salmon")
+    assert ln.sku == "SEA-SAL-SMK" and ids(ln) == {"SS015"}
+
+
+def test_clarify_asks_about_pack_size():
+    from skusnap.report import clarify
+    lines, _ = run_bench("2 x 25lb flour")
+    assert "Which size did you mean?" in clarify(lines, None)

@@ -96,6 +96,9 @@ def clarify(lines: list[Line], customer: str | None) -> str:
             q = f'"{ln.raw}": {ln.name} is out of stock. OK to skip or substitute?'
         elif "SS008" in ids:
             q = f'"{ln.raw}": we couldn\'t find that earlier order. Could you list the items?'
+        elif "SS015" in ids:
+            msg = next(f.message for f in ln.flags if f.id == "SS015")
+            q = f'"{ln.raw}": {msg}. Which size did you mean?'
         elif "SS014" in ids:
             msg = next(f.message for f in ln.flags if f.id == "SS014")
             q = f'"{ln.raw}": {msg}'

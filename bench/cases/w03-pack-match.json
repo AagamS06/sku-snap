@@ -1,0 +1,18 @@
+{
+  "customer": null,
+  "lines": [
+    {
+      "sku": "DAI-BUT-UNS",
+      "qty": 2,
+      "unit": "cs",
+      "flags": []
+    },
+    {
+      "sku": "DRY-RCE-JAS",
+      "qty": 4,
+      "unit": "bag",
+      "flags": []
+    }
+  ],
+  "ignored": 0
+}
